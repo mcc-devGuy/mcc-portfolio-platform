@@ -1,0 +1,51 @@
+name: Diagnose FTP TLS certificate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-ftp-tls:
+    name: Inspect Explicit FTPS certificate (read-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Inspect ftp.mc-carney.com certificate
+        shell: bash
+        run: |
+          set -u
+          HOST="ftp.mc-carney.com"
+          PORT="21"
+          echo "=== DNS resolution ==="
+          getent ahosts "$HOST" || true
+          echo
+          echo "=== Explicit FTPS TLS handshake and hostname verification ==="
+          set +e
+          openssl s_client \
+            -connect "${HOST}:${PORT}" \
+            -starttls ftp \
+            -servername "$HOST" \
+            -showcerts \
+            -verify_hostname "$HOST" \
+            -verify_return_error \
+            </dev/null > /tmp/ftps-diagnostic.txt 2>&1
+          TLS_EXIT=$?
+          set -e
+          sed -n '/^CONNECTED(/p; /^depth=/p; /^verify error:/p; /^Verification:/p; /^Verify return code:/p; /^Protocol *:/p; /^Cipher *:/p; /hostname mismatch/p; /certificate verify failed/p' /tmp/ftps-diagnostic.txt || true
+          echo
+          echo "TLS client exit code: $TLS_EXIT"
+          echo
+          echo "=== Certificate presented by the FTP service ==="
+          awk '/-----BEGIN CERTIFICATE-----/{p=1} p{print} /-----END CERTIFICATE-----/{exit}' /tmp/ftps-diagnostic.txt > /tmp/ftps-server-cert.pem
+          if [ -s /tmp/ftps-server-cert.pem ]; then
+            openssl x509 -in /tmp/ftps-server-cert.pem -noout \
+              -subject -issuer -serial -dates -fingerprint -sha256 \
+              -ext subjectAltName
+          else
+            echo "No server certificate was captured. Review the TLS handshake output below."
+          fi
+          echo
+          echo "=== Relevant handshake output ==="
+          tail -n 35 /tmp/ftps-diagnostic.txt
