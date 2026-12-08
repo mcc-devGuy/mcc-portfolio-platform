@@ -12,9 +12,9 @@ Do not embed the new platform into the existing CodeIgniter application. Do not 
 Start with a modular monolith, not microservices. One independently deployable application contains clearly separated product modules and reusable platform services. This minimises hosting and operational overhead while preserving logical boundaries.
 
 ## 3. Confirmed runtime direction
-The user has now configured PHP 8.5 for the new application subdomain. Keep that assignment isolated from the corporate website and Academy.
+The user has configured PHP 8.5 for the new application subdomain. Keep that assignment isolated from the corporate website and Academy.
 
-Use CodeIgniter 4.7.7 or a later stable 4.7.x patch compatible with PHP 8.5. The official CodeIgniter requirements state that PHP 8.5 requires CodeIgniter 4.7.0 or later, and that the required extensions include `intl` and `mbstring`. MySQL deployments should also enable `mysqli`/mysqlnd as appropriate. Confirm actual CLI and web PHP versions independently because cPanel's web PHP selection does not always determine the command-line PHP binary.
+Use CodeIgniter 4.7.7 or a later stable 4.7.x patch compatible with PHP 8.5. The official CodeIgniter requirements state that PHP 8.5 requires CodeIgniter 4.7.0 or later, and that required extensions include `intl` and `mbstring`. MySQL deployments should also enable `mysqli`/mysqlnd as appropriate. Confirm actual CLI and web PHP versions independently because cPanel's web PHP selection does not always determine the command-line PHP binary.
 
 Use Composer to install the CodeIgniter 4 application starter and framework dependencies. CodeIgniter is not a pre-installed cPanel feature; it is a project dependency installed into the repository. Do not attempt to locate a CodeIgniter toggle in cPanel.
 
@@ -24,7 +24,7 @@ composer create-project codeigniter4/appstarter mcc-portfolio-platform
 cd mcc-portfolio-platform
 composer show codeigniter4/framework
 ```
-For an existing, documentation-only repository, first clone it and inspect its contents. Do not overwrite existing documentation. Initialise the app starter in a separate temporary directory, then merge the generated application files carefully and commit the resulting project. Pin and test the actual framework version in `composer.lock`; do not rely on an unbounded dependency in production.
+For the existing documentation repository, first clone it and inspect its contents. Do not overwrite existing documentation. Initialise the app starter in a separate temporary directory, then merge generated application files carefully and commit the result. Pin and test the actual framework version in `composer.lock`.
 
 ## 4. Proposed stack
 - PHP 8.5 for `apps.mc-carney.com`.
@@ -68,15 +68,23 @@ Illustrative layout:
 ## 7. Data boundaries
 Use a dedicated database and least-privilege database user. Use migrations and versioned schemas. Minimise personal data. Do not collect customer uploads unless essential. Reports must be access-controlled and stored outside the public directory.
 
-## 8. Internationalisation and appearance
-All released journeys must support English (`en`) and German (`de`). Translation strings and localised content must be separated from business rules. Dates, numbers and currency must use locale-aware formatting. Language preference should persist without requiring an account.
+## 8. Confirmed internationalisation and appearance decisions
+### Language
+- Supported locales from first release: English (`en`) and German (`de`).
+- First visit: detect the browser's preferred language.
+- If the browser language is unsupported, fall back to English.
+- A saved explicit visitor selection takes precedence over browser detection on subsequent visits.
+- Language switching should preserve the equivalent route/product/assessment step where a reviewed translation exists.
+- Both languages must be implemented for every product journey released to customers; do not silently fall back to untranslated legal/product copy.
+- Localise dates, numbers, currency and pluralisation.
 
-The theme preference must support:
-- Light: explicit light palette.
-- Dark: explicit dark palette.
-- Auto/System: follow the operating system colour-scheme preference and respond to changes while selected.
-
-Default theme is Auto/System. Persist explicit user choice. Use CSS custom properties/design tokens, avoid theme flash where possible, and test contrast, forms, charts, reports and all shared components in both themes.
+### Appearance
+- Available modes: Light, Dark and Auto/System.
+- First-visit default: Auto/System.
+- Persist the selected mode; Auto follows system preference and reacts to changes.
+- Explicit Light or Dark overrides the operating system preference.
+- Use shared CSS design tokens and avoid theme flash on initial rendering.
+- Verify contrast and component behaviour in both themes.
 
 ## 9. Compliance content governance
 Each legal or regulatory rule must record:
