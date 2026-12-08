@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
@@ -85,8 +86,24 @@ jobs:
             /tmp/mcc-portfolio-ci4-build.zip.sha256
           retention-days: 14
 
-      - name: Upload release package to restricted FTPS staging
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_to_staging == true }}
+
+  deploy_staging:
+    name: Upload verified package to restricted FTPS staging
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_to_staging == true }}
+    needs: build
+    runs-on: ubuntu-latest
+    environment: deployment
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Download verified build artefact
+        uses: actions/download-artifact@v7
+        with:
+          name: mcc-portfolio-ci4-build
+          path: release
+
+      - name: Upload release package using explicit FTPS
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
@@ -94,23 +111,30 @@ jobs:
           FTP_PORT: ${{ secrets.FTP_PORT || '21' }}
         run: |
           set -euo pipefail
-          : "${FTP_SERVER:?Missing FTP_SERVER repository secret}"
-          : "${FTP_USERNAME:?Missing FTP_USERNAME repository secret}"
-          : "${FTP_PASSWORD:?Missing FTP_PASSWORD repository secret}"
-          : "${FTP_PORT:?Missing FTP_PORT repository secret or default}"
+          : "${FTP_SERVER:?Missing FTP_SERVER environment secret}"
+          : "${FTP_USERNAME:?Missing FTP_USERNAME environment secret}"
+          : "${FTP_PASSWORD:?Missing FTP_PASSWORD environment secret}"
+          : "${FTP_PORT:?Missing FTP_PORT environment secret or default}"
 
-          PACKAGE="/tmp/mcc-portfolio-ci4-build.zip"
+          PACKAGE="release/mcc-portfolio-ci4-build.zip"
           CHECKSUM="${PACKAGE}.sha256"
           REMOTE_NAME="mcc-portfolio-ci4-${GITHUB_SHA}.zip"
 
-          curl --ftp-ssl-reqd --ftp-pasv --fail --show-error --silent \
-            --user "${FTP_USERNAME}:${FTP_PASSWORD}" \
-            --upload-file "${PACKAGE}" \
+          test -s "$PACKAGE"
+          test -s "$CHECKSUM"
+
+          # Keep credentials out of the curl command line and remove them on exit.
+          NETRC="$HOME/.netrc"
+          trap 'rm -f "$NETRC"' EXIT
+          printf 'machine %s login %s password %s\n' "$FTP_SERVER" "$FTP_USERNAME" "$FTP_PASSWORD" > "$NETRC"
+          chmod 600 "$NETRC"
+
+          curl --netrc-file "$NETRC" --ftp-ssl-reqd --ftp-pasv --fail --show-error --silent \
+            --upload-file "$PACKAGE" \
             "ftp://${FTP_SERVER}:${FTP_PORT}/${REMOTE_NAME}"
 
-          curl --ftp-ssl-reqd --ftp-pasv --fail --show-error --silent \
-            --user "${FTP_USERNAME}:${FTP_PASSWORD}" \
-            --upload-file "${CHECKSUM}" \
+          curl --netrc-file "$NETRC" --ftp-ssl-reqd --ftp-pasv --fail --show-error --silent \
+            --upload-file "$CHECKSUM" \
             "ftp://${FTP_SERVER}:${FTP_PORT}/${REMOTE_NAME}.sha256"
 
           echo "Uploaded release package and checksum to the restricted FTPS account root."
