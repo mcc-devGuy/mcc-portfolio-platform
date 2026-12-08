@@ -8,6 +8,12 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      upload_to_staging:
+        description: "Upload this verified build to the restricted FTPS staging folder"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,7 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out McCarney application layer
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up PHP 8.5
         uses: shivammathur/setup-php@v2
@@ -58,6 +66,7 @@ jobs:
         working-directory: /tmp/mcc-app
         run: |
           printf 'Build timestamp (UTC): %s\n' "$(date -u +%FT%TZ)" > BUILD_INFO.txt
+          printf 'Git commit: %s\n' "$GITHUB_SHA" >> BUILD_INFO.txt
           printf 'PHP: %s\n' "$(php -r 'echo PHP_VERSION;')" >> BUILD_INFO.txt
           printf 'CodeIgniter: %s\n' "$(composer show codeigniter4/framework --format=json | php -r '$j=json_decode(stream_get_contents(STDIN), true); echo $j["versions"][0] ?? "unknown";')" >> BUILD_INFO.txt
 
@@ -65,10 +74,43 @@ jobs:
         run: |
           cd /tmp
           zip -qr mcc-portfolio-ci4-build.zip mcc-app
+          sha256sum mcc-portfolio-ci4-build.zip > mcc-portfolio-ci4-build.zip.sha256
 
-      - name: Upload deployment artefact
-        uses: actions/upload-artifact@v4
+      - name: Upload build artefact to GitHub
+        uses: actions/upload-artifact@v7
         with:
           name: mcc-portfolio-ci4-build
-          path: /tmp/mcc-portfolio-ci4-build.zip
+          path: |
+            /tmp/mcc-portfolio-ci4-build.zip
+            /tmp/mcc-portfolio-ci4-build.zip.sha256
           retention-days: 14
+
+      - name: Upload release package to restricted FTPS staging
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_to_staging == true }}
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_PORT: ${{ secrets.FTP_PORT || '21' }}
+        run: |
+          set -euo pipefail
+          : "${FTP_SERVER:?Missing FTP_SERVER repository secret}"
+          : "${FTP_USERNAME:?Missing FTP_USERNAME repository secret}"
+          : "${FTP_PASSWORD:?Missing FTP_PASSWORD repository secret}"
+          : "${FTP_PORT:?Missing FTP_PORT repository secret or default}"
+
+          PACKAGE="/tmp/mcc-portfolio-ci4-build.zip"
+          CHECKSUM="${PACKAGE}.sha256"
+          REMOTE_NAME="mcc-portfolio-ci4-${GITHUB_SHA}.zip"
+
+          curl --ftp-ssl-reqd --ftp-pasv --fail --show-error --silent \
+            --user "${FTP_USERNAME}:${FTP_PASSWORD}" \
+            --upload-file "${PACKAGE}" \
+            "ftp://${FTP_SERVER}:${FTP_PORT}/${REMOTE_NAME}"
+
+          curl --ftp-ssl-reqd --ftp-pasv --fail --show-error --silent \
+            --user "${FTP_USERNAME}:${FTP_PASSWORD}" \
+            --upload-file "${CHECKSUM}" \
+            "ftp://${FTP_SERVER}:${FTP_PORT}/${REMOTE_NAME}.sha256"
+
+          echo "Uploaded release package and checksum to the restricted FTPS account root."
