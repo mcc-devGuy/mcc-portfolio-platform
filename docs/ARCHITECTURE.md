@@ -11,17 +11,32 @@ Do not embed the new platform into the existing CodeIgniter application. Do not 
 ## 2. Application style
 Start with a modular monolith, not microservices. One independently deployable application contains clearly separated product modules and reusable platform services. This minimises hosting and operational overhead while preserving logical boundaries.
 
-## 3. Proposed stack
-- PHP with a supported runtime.
-- CodeIgniter 4, subject to hosting compatibility.
+## 3. Confirmed runtime direction
+The user has now configured PHP 8.5 for the new application subdomain. Keep that assignment isolated from the corporate website and Academy.
+
+Use CodeIgniter 4.7.7 or a later stable 4.7.x patch compatible with PHP 8.5. The official CodeIgniter requirements state that PHP 8.5 requires CodeIgniter 4.7.0 or later, and that the required extensions include `intl` and `mbstring`. MySQL deployments should also enable `mysqli`/mysqlnd as appropriate. Confirm actual CLI and web PHP versions independently because cPanel's web PHP selection does not always determine the command-line PHP binary.
+
+Use Composer to install the CodeIgniter 4 application starter and framework dependencies. CodeIgniter is not a pre-installed cPanel feature; it is a project dependency installed into the repository. Do not attempt to locate a CodeIgniter toggle in cPanel.
+
+Recommended project creation from a local development environment with PHP 8.5 and Composer:
+```bash
+composer create-project codeigniter4/appstarter mcc-portfolio-platform
+cd mcc-portfolio-platform
+composer show codeigniter4/framework
+```
+For an existing, documentation-only repository, first clone it and inspect its contents. Do not overwrite existing documentation. Initialise the app starter in a separate temporary directory, then merge the generated application files carefully and commit the resulting project. Pin and test the actual framework version in `composer.lock`; do not rely on an unbounded dependency in production.
+
+## 4. Proposed stack
+- PHP 8.5 for `apps.mc-carney.com`.
+- CodeIgniter 4.7.7 or later compatible stable patch.
 - MySQL/MariaDB supported by the selected framework release.
-- Composer-managed dependencies.
+- Composer-managed dependencies and committed `composer.lock`.
 - GitHub as source of truth.
 - cPanel deployment to the application subdomain.
+- English and German localisation from the first release.
+- Light, Dark and Auto/System appearance modes.
 
-PHP 8.0 is not suitable for this new application. Confirm PHP 8.4 or 8.5 availability for the application domain only. Do not change runtime assignments for existing properties.
-
-## 4. Hosting layout
+## 5. Hosting layout
 The subdomain document root must point to the framework's public web directory. Application source, environment configuration, dependencies, logs and writable data must remain outside direct public access wherever the hosting provider permits.
 
 Illustrative layout:
@@ -37,7 +52,7 @@ Illustrative layout:
     .env                       # never commit
 ```
 
-## 5. Shared platform services
+## 6. Shared platform services
 - Product registry and module availability.
 - Questionnaire and assessment engine.
 - Versioned rules and decision engine.
@@ -47,11 +62,23 @@ Illustrative layout:
 - Authentication and authorisation when accounts are justified.
 - Subscription/payment integration only after willingness to pay is validated.
 - Security events, operational logging and privacy controls.
+- Shared translation catalogue with English and German locales.
+- Shared design tokens and theme resolver for Light, Dark and Auto/System.
 
-## 6. Data boundaries
+## 7. Data boundaries
 Use a dedicated database and least-privilege database user. Use migrations and versioned schemas. Minimise personal data. Do not collect customer uploads unless essential. Reports must be access-controlled and stored outside the public directory.
 
-## 7. Compliance content governance
+## 8. Internationalisation and appearance
+All released journeys must support English (`en`) and German (`de`). Translation strings and localised content must be separated from business rules. Dates, numbers and currency must use locale-aware formatting. Language preference should persist without requiring an account.
+
+The theme preference must support:
+- Light: explicit light palette.
+- Dark: explicit dark palette.
+- Auto/System: follow the operating system colour-scheme preference and respond to changes while selected.
+
+Default theme is Auto/System. Persist explicit user choice. Use CSS custom properties/design tokens, avoid theme flash where possible, and test contrast, forms, charts, reports and all shared components in both themes.
+
+## 9. Compliance content governance
 Each legal or regulatory rule must record:
 - jurisdiction and applicability scope;
 - source authority and URL;
@@ -60,9 +87,9 @@ Each legal or regulatory rule must record:
 - rule/version identifier;
 - explanation and distinction between binding requirement, guidance and assumption.
 
-Assessments provide orientation and readiness support; they must not guarantee legal compliance.
+Assessments provide orientation and readiness support; they must not guarantee legal compliance. Legal explanations must be professionally reviewed in both languages.
 
-## 8. Security and operations
+## 10. Security and operations
 - HTTPS only.
 - Secrets in environment configuration, never Git.
 - CSRF protection and server-side validation.
@@ -74,5 +101,5 @@ Assessments provide orientation and readiness support; they must not guarantee l
 - Backup and restore procedure tested before launch.
 - Storage quotas and report retention monitored due to the reported 1 GB account limit.
 
-## 9. Deployment strategy
+## 11. Deployment strategy
 Develop locally, commit to GitHub, test, then deploy to a staging or controlled beta environment. Keep a documented rollback procedure. No deployment should modify the existing website or Academy.
