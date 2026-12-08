@@ -1,0 +1,24 @@
+# Secrets and environment
+.env
+.env.*
+!.env.example
+
+# Composer dependencies
+/vendor/
+/mcc-app/vendor/
+
+# Runtime data
+/writable/cache/*
+!/writable/cache/index.html
+/writable/logs/*
+!/writable/logs/index.html
+/writable/session/*
+!/writable/session/index.html
+/writable/uploads/*
+!/writable/uploads/index.html
+
+# Local tooling
+.DS_Store
+.idea/
+.vscode/
+.phpunit.cache/

@@ -1,0 +1,140 @@
+name: Build CodeIgniter application
+
+on:
+  push:
+    branches:
+      - feature/phase1-codeigniter-app-shell
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      upload_to_staging:
+        description: "Upload this verified build to the restricted FTPS staging folder"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out McCarney application layer
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP 8.5
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          extensions: intl, mbstring, mysqli, curl, json, openssl, zip
+          coverage: none
+
+      - name: Create official CodeIgniter 4 App Starter
+        run: composer create-project codeigniter4/appstarter:^4.7 /tmp/mcc-app --no-interaction --prefer-dist
+
+      - name: Overlay McCarney application code
+        run: |
+          cp -a application/app/. /tmp/mcc-app/app/
+          cp -a application/public/. /tmp/mcc-app/public/
+          mkdir -p /tmp/mcc-app/docs
+          cp -a docs/. /tmp/mcc-app/docs/
+
+      - name: Install production dependencies
+        working-directory: /tmp/mcc-app
+        run: composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+
+      - name: Verify PHP syntax
+        working-directory: /tmp/mcc-app
+        run: |
+          find app -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+          php -l public/index.php
+          php -l spark
+
+      - name: Verify CodeIgniter boot and routes
+        working-directory: /tmp/mcc-app
+        env:
+          CI_ENVIRONMENT: production
+        run: php spark routes
+
+      - name: Record build information
+        working-directory: /tmp/mcc-app
+        run: |
+          printf 'Build timestamp (UTC): %s\n' "$(date -u +%FT%TZ)" > BUILD_INFO.txt
+          printf 'Git commit: %s\n' "$GITHUB_SHA" >> BUILD_INFO.txt
+          printf 'PHP: %s\n' "$(php -r 'echo PHP_VERSION;')" >> BUILD_INFO.txt
+          printf 'CodeIgniter: %s\n' "$(composer show codeigniter4/framework --format=json | php -r '$j=json_decode(stream_get_contents(STDIN), true); echo $j["versions"][0] ?? "unknown";')" >> BUILD_INFO.txt
+
+      - name: Package deployment artefact
+        run: |
+          cd /tmp
+          zip -qr mcc-portfolio-ci4-build.zip mcc-app
+          sha256sum mcc-portfolio-ci4-build.zip > mcc-portfolio-ci4-build.zip.sha256
+
+      - name: Upload build artefact to GitHub
+        uses: actions/upload-artifact@v7
+        with:
+          name: mcc-portfolio-ci4-build
+          path: |
+            /tmp/mcc-portfolio-ci4-build.zip
+            /tmp/mcc-portfolio-ci4-build.zip.sha256
+          retention-days: 14
+
+
+  deploy_staging:
+    name: Upload verified package to restricted FTPS staging
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_to_staging == true }}
+    needs: build
+    runs-on: ubuntu-latest
+    environment: deployment
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Download verified build artefact
+        uses: actions/download-artifact@v7
+        with:
+          name: mcc-portfolio-ci4-build
+          path: release
+
+      - name: Upload release package using explicit FTPS
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_PORT: ${{ secrets.FTP_PORT || '21' }}
+        run: |
+          set -euo pipefail
+          : "${FTP_SERVER:?Missing FTP_SERVER environment secret}"
+          : "${FTP_USERNAME:?Missing FTP_USERNAME environment secret}"
+          : "${FTP_PASSWORD:?Missing FTP_PASSWORD environment secret}"
+          : "${FTP_PORT:?Missing FTP_PORT environment secret or default}"
+
+          PACKAGE="release/mcc-portfolio-ci4-build.zip"
+          CHECKSUM="${PACKAGE}.sha256"
+          REMOTE_NAME="mcc-portfolio-ci4-${GITHUB_SHA}.zip"
+
+          test -s "$PACKAGE"
+          test -s "$CHECKSUM"
+
+          # Keep credentials out of the curl command line and remove them on exit.
+          NETRC="$HOME/.netrc"
+          trap 'rm -f "$NETRC"' EXIT
+          printf 'machine %s login %s password %s\n' "$FTP_SERVER" "$FTP_USERNAME" "$FTP_PASSWORD" > "$NETRC"
+          chmod 600 "$NETRC"
+
+          curl --netrc-file "$NETRC" --ftp-ssl-reqd --ftp-pasv --fail --show-error --silent \
+            --upload-file "$PACKAGE" \
+            "ftp://${FTP_SERVER}:${FTP_PORT}/${REMOTE_NAME}"
+
+          curl --netrc-file "$NETRC" --ftp-ssl-reqd --ftp-pasv --fail --show-error --silent \
+            --upload-file "$CHECKSUM" \
+            "ftp://${FTP_SERVER}:${FTP_PORT}/${REMOTE_NAME}.sha256"
+
+          echo "Uploaded release package and checksum to the restricted FTPS account root."
