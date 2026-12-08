@@ -1,8 +1,8 @@
 <?php
 
-namespace App\\Controllers;
+namespace App\Controllers;
 
-use CodeIgniter\\HTTP\\RedirectResponse;
+use CodeIgniter\HTTP\RedirectResponse;
 
 class Home extends BaseController
 {
@@ -10,13 +10,14 @@ class Home extends BaseController
 
     public function index(?string $locale = null): string|RedirectResponse
     {
+        helper('url');
         if ($locale === null || $locale === '') {
             $saved = (string) $this->request->getCookie('mcc_locale');
             if (in_array($saved, self::LOCALES, true)) {
                 $locale = $saved;
             } else {
                 $accept = strtolower($this->request->getHeaderLine('Accept-Language'));
-                $locale = preg_match('/(^|[,;\\s])de([-,;\\s]|$)/', $accept) === 1 ? 'de' : 'en';
+                $locale = preg_match('/(^|[,;\s])de([-,;\s]|$)/', $accept) === 1 ? 'de' : 'en';
             }
 
             return redirect()->to(site_url($locale));
