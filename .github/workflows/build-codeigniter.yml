@@ -51,7 +51,7 @@ jobs:
       - name: Verify CodeIgniter boot and routes
         working-directory: /tmp/mcc-app
         env:
-          CI_ENVIRONMENT: testing
+          CI_ENVIRONMENT: production
         run: php spark routes
 
       - name: Record build information
