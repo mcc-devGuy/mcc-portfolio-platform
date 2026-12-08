@@ -28,41 +28,44 @@ Carry the corporate identity into the application without copying the corporate 
 Do not invent an exact brand hex value or font family until verified from the original CSS/assets.
 
 ## 3. Language support — English and German
-The application must provide complete English and German user experiences from the first public release.
+**Confirmed product decision:** English and German are both required from the first product release.
 
-- Languages: English (`en`) and German (`de`).
-- Default language: English for the initial build unless the visitor has a saved preference or a reliable browser-language preference. The final default can be changed before launch.
-- Provide a visible language switcher in the global header, matching the compact DE / EN treatment in the corporate screenshot.
-- Switching language should keep the visitor on the equivalent page/product/assessment step where a translation exists.
-- Persist an explicit user choice in a cookie or account preference; do not require an account just to remember language.
+- Locales: English (`en`) and German (`de`).
+- First-visit language selection: detect the browser's preferred language. If German is preferred, start in German; if English is preferred, start in English. For unsupported browser languages, fall back to English.
+- A previously saved explicit visitor choice takes precedence over browser detection on subsequent visits.
+- Provide a visible DE / EN switcher in the global header, matching the corporate screenshot.
+- Switching language should keep the visitor on the equivalent page, product or assessment step where a translation exists.
+- Persist an explicit language choice in a privacy-conscious cookie or account preference; no account should be required merely to remember the choice.
 - Use locale-aware formatting for dates, numbers, currency and pluralisation.
 - Use translated route labels and page metadata where practical, while keeping stable internal product identifiers.
 - Never mix English and German within the same interface except for official names, technical terms or legal titles that should remain untranslated.
 - Translate navigation, validation, errors, empty states, consent/privacy explanations, assessment questions, answer choices, results, action plans, report templates, emails and system notifications.
 - Product/legal content must be reviewed in both languages; machine translation alone is not sufficient for legal explanations.
 - Keep translation strings separate from business rules and content records. Do not duplicate assessment logic by language.
-- If a specific content item has not been translated and reviewed, clearly mark it unavailable in that language rather than silently presenting a partial or misleading translation.
+- Do not silently show untranslated legal or product content. If a translation is not reviewed and ready, clearly mark that content unavailable in the selected language.
 
 Suggested locale organisation:
 - framework language files for shared interface strings;
 - product-specific translation catalogues for questions and guidance;
 - versioned bilingual content records for legal obligations and sources.
 
-## 4. Appearance modes — Light, Dark and System
-The application must provide three user-selectable appearance modes:
+## 4. Appearance modes — Light, Dark and Auto/System
+**Confirmed product decision:** first-visit appearance defaults to Auto/System.
+
+The application provides three selectable modes:
 1. Light — always use the light theme.
 2. Dark — always use the dark theme.
-3. Auto / System — follow the operating system's preferred colour scheme.
+3. Auto/System — follow the operating system's preferred colour scheme.
 
 Requirements:
 - Add a compact theme control in the global header or user menu, with clear labels/icons and accessible names.
-- The selected mode is a preference, not the current resolved theme. For example, Auto remains selected while the interface follows system light/dark changes.
+- The selected mode is a preference, not the current resolved theme. Auto remains selected while the interface follows system light/dark changes.
 - Apply the theme before the page becomes visibly rendered where possible to avoid a flash of the wrong theme.
-- Persist explicit Light/Dark/Auto selection in local storage or a preference cookie; account settings may synchronise it later.
-- Default to Auto/System for first-time visitors.
+- Persist the selected mode in local storage or a preference cookie; account settings may synchronise it later.
+- First-visit default: Auto/System.
 - Use CSS custom properties/design tokens for backgrounds, text, borders, surfaces, links, focus rings, buttons and status colours.
 - Ensure all components, forms, charts, dialogs, tables, reports and PDF outputs use the intended theme or have a clearly defined print theme.
-- Respect system preference changes while Auto is selected. Do not override the OS setting when Light or Dark is explicitly selected.
+- Respect system preference changes while Auto is selected. Explicit Light or Dark choices override the OS setting.
 - Maintain accessible contrast and visible focus indicators in both themes.
 - Avoid using colour alone to communicate status.
 
@@ -102,7 +105,7 @@ Future products should appear only when their landing page and user journey are 
 ## 8. Assessment experience
 - One focused question per screen or a small coherent group.
 - Progress indicator and clear step names.
-- Plain-language explanation of why information is requested.
+- Plain-language explanation of why the information is requested.
 - Back and continue controls.
 - Validation messages adjacent to the relevant field.
 - No account requirement unless save/resume functionality is necessary.
@@ -130,8 +133,9 @@ Prefer supplied McCarney logo and approved image assets. Do not hotlink fragile 
 - Primary and secondary actions are visually distinct.
 - Assessment controls have clear labels, validation and progress.
 - English and German are complete across the released user journeys.
+- First visit uses browser-language detection with English fallback for unsupported languages; a saved explicit choice takes precedence.
 - Language switching preserves equivalent page context where translations exist.
-- Light, Dark and Auto/System modes work across all components.
+- First visit uses Auto/System theme.
 - Auto responds to OS preference changes; explicit Light/Dark override them.
-- Preferences persist between visits without requiring registration.
+- Language and theme preferences persist between visits without requiring registration.
 - No placeholder links or nonfunctional controls are presented as live features.
