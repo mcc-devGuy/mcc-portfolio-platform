@@ -64,6 +64,24 @@ final class PlatformCoreSmoke extends BaseCommand
                 throw new RuntimeException('An organisation owner unexpectedly received platform administration.');
             }
 
+            $partnerMembership = $db->table('organisation_memberships')
+                ->select('id')
+                ->where('user_id', $userIds['partner'])
+                ->where('organisation_id', $organisationIds['partner'])
+                ->get()->getRowArray();
+            $partnerRole = $db->table('access_roles')
+                ->select('id')
+                ->where('role_key', 'partner_admin')
+                ->get()->getRowArray();
+            if ($partnerMembership === null || $partnerRole === null) {
+                throw new RuntimeException('Partner membership or seeded partner role is missing.');
+            }
+            $db->table('membership_roles')->insert([
+                'membership_id' => (int) $partnerMembership['id'],
+                'role_id' => (int) $partnerRole['id'],
+                'created_at' => $now,
+            ]);
+
             $product = $db->table('products')->select('id')
                 ->where('product_key', 'fristenpilot')->get()->getRowArray();
             if ($product === null) {
