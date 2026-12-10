@@ -21,6 +21,7 @@ final class AuthorisationService
         $membership = $this->db->table('organisation_memberships m')
             ->select('m.id')
             ->join('organisations o', 'o.id = m.organisation_id')
+            ->join('platform_users u', 'u.id = m.user_id')
             ->where('m.user_id', $userId)
             ->where('m.organisation_id', $organisationId)
             ->where('m.membership_status', 'active')
