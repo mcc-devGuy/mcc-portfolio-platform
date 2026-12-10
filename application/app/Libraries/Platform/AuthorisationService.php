@@ -135,6 +135,25 @@ final class AuthorisationService
             return false;
         }
 
+        // A grant does not bypass the partner employee's own role permissions.
+        $partnerPermission = $requiredAccessLevel === 'read'
+            ? 'partner.client.view'
+            : 'partner.assessment.manage';
+        $hasPartnerRolePermission = $this->db->table('organisation_memberships m')
+            ->select('p.id')
+            ->join('membership_roles mr', 'mr.membership_id = m.id')
+            ->join('role_permissions rp', 'rp.role_id = mr.role_id')
+            ->join('access_permissions p', 'p.id = rp.permission_id')
+            ->where('m.user_id', $partnerUserId)
+            ->where('m.organisation_id', $partnerOrganisationId)
+            ->where('m.membership_status', 'active')
+            ->where('p.permission_key', $partnerPermission)
+            ->get()->getRowArray();
+
+        if ($hasPartnerRolePermission === null) {
+            return false;
+        }
+
         $grants = $this->db->table('partner_access_grants g')
             ->select('g.id, g.scope_type, g.scope_key, g.access_level')
             ->join('partner_client_relationships r', 'r.id = g.relationship_id')
