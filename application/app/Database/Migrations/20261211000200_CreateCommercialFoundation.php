@@ -124,7 +124,7 @@ class CreateCommercialFoundation extends Migration
             'vat_number' => ['type' => 'VARCHAR', 'constraint' => 40, 'null' => true],
             'created_at' => $this->createdAt(),
             'updated_at' => $this->updatedAt(),
-        ], [['organisation_id'], ['user_id'], ['country_id']], [
+        ], [['organisation_id'], ['user_id'], ['country_id'], ['id', 'organisation_id', true]], [
             ['organisation_id', 'organisations', 'id', 'CASCADE'],
             [['organisation_id', 'user_id'], 'organisation_memberships', ['organisation_id', 'user_id'], 'RESTRICT'],
             ['country_id', 'ref_countries', 'id', 'RESTRICT'],
@@ -189,7 +189,7 @@ class CreateCommercialFoundation extends Migration
         ], [['order_number', true], ['organisation_id'], ['user_id'], ['currency_id'], ['id', 'organisation_id', true]], [
             ['organisation_id', 'organisations', 'id', 'RESTRICT'],
             [['organisation_id', 'user_id'], 'organisation_memberships', ['organisation_id', 'user_id'], 'RESTRICT'],
-            ['billing_profile_id', 'billing_profiles', 'id', 'SET NULL'],
+            [['billing_profile_id', 'organisation_id'], 'billing_profiles', ['id', 'organisation_id'], 'RESTRICT'],
             ['currency_id', 'ref_currencies', 'id', 'RESTRICT'],
         ]);
 
