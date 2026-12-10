@@ -334,4 +334,9 @@ class CreateCommercialFoundation extends Migration
     {
         return ['type' => 'DATETIME'];
     }
+
+    private function updatedAt(): array
+    {
+        return ['type' => 'DATETIME', 'null' => true];
+    }
 }
