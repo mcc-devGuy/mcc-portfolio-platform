@@ -104,6 +104,30 @@ class CreatePlatformFoundation extends Migration
             ['preferred_locale_id', 'ref_locales', 'id', 'SET NULL'],
         ]);
 
+        $this->create('user_auth_identities', [
+            'id' => $this->id(),
+            'user_id' => $this->fk(),
+            'provider' => ['type' => 'VARCHAR', 'constraint' => 40],
+            'provider_subject' => ['type' => 'VARCHAR', 'constraint' => 255],
+            'email_at_provider' => ['type' => 'VARCHAR', 'constraint' => 254, 'null' => true],
+            'linked_at' => ['type' => 'DATETIME'],
+            'last_authenticated_at' => ['type' => 'DATETIME', 'null' => true],
+            'created_at' => $this->createdAt(),
+        ], [['provider', 'provider_subject', true], ['user_id', 'provider', true]], [
+            ['user_id', 'platform_users', 'id', 'CASCADE'],
+        ]);
+
+        $this->create('user_password_reset_tokens', [
+            'id' => $this->id(),
+            'user_id' => $this->fk(),
+            'token_hash' => ['type' => 'CHAR', 'constraint' => 64],
+            'expires_at' => ['type' => 'DATETIME'],
+            'used_at' => ['type' => 'DATETIME', 'null' => true],
+            'created_at' => $this->createdAt(),
+        ], [['token_hash', true], ['user_id'], ['expires_at']], [
+            ['user_id', 'platform_users', 'id', 'CASCADE'],
+        ]);
+
         $this->create('organisations', [
             'id' => $this->id(),
             'organisation_type' => ['type' => 'VARCHAR', 'constraint' => 24, 'default' => 'business'],
@@ -172,6 +196,24 @@ class CreatePlatformFoundation extends Migration
         ], [['membership_id', 'role_id', true]], [
             ['membership_id', 'organisation_memberships', 'id', 'CASCADE'],
             ['role_id', 'access_roles', 'id', 'RESTRICT'],
+        ]);
+
+        $this->create('organisation_invitations', [
+            'id' => $this->id(),
+            'organisation_id' => $this->fk(),
+            'invited_email_normalized' => ['type' => 'VARCHAR', 'constraint' => 254],
+            'invited_by_user_id' => $this->fk(),
+            'intended_role_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
+            'token_hash' => ['type' => 'CHAR', 'constraint' => 64],
+            'invitation_status' => ['type' => 'VARCHAR', 'constraint' => 24, 'default' => 'pending'],
+            'expires_at' => ['type' => 'DATETIME'],
+            'accepted_at' => ['type' => 'DATETIME', 'null' => true],
+            'revoked_at' => ['type' => 'DATETIME', 'null' => true],
+            'created_at' => $this->createdAt(),
+        ], [['token_hash', true], ['organisation_id', 'invited_email_normalized', 'invitation_status']], [
+            ['organisation_id', 'organisations', 'id', 'CASCADE'],
+            [['organisation_id', 'invited_by_user_id'], 'organisation_memberships', ['organisation_id', 'user_id'], 'RESTRICT'],
+            ['intended_role_id', 'access_roles', 'id', 'SET NULL'],
         ]);
 
         $this->create('partner_client_relationships', [
@@ -265,7 +307,7 @@ class CreatePlatformFoundation extends Migration
             'product_features', 'product_translations', 'product_versions', 'products',
             'partner_access_grants', 'partner_client_relationships', 'membership_roles',
             'role_permissions', 'access_permissions', 'access_roles',
-            'organisation_memberships', 'organisations', 'platform_users',
+            'partner_access_grants', 'partner_client_relationships', 'organisation_invitations', 'membership_roles', 'role_permissions', 'access_permissions', 'access_roles', 'organisation_memberships', 'organisations', 'user_password_reset_tokens', 'user_auth_identities', 'platform_users',
             'ref_jurisdictions', 'ref_locales', 'ref_exchange_rates', 'ref_country_currencies', 'ref_currencies', 'ref_countries',
         ] as $table) {
             $this->forge->dropTable($table, true);
