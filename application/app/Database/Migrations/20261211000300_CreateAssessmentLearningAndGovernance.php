@@ -101,7 +101,7 @@ class CreateAssessmentLearningAndGovernance extends Migration
             'updated_at' => $this->updatedAt(),
         ], [['organisation_id'], ['created_by_user_id'], ['product_id'], ['template_version_id'], ['jurisdiction_id'], ['locale_id'], [['id', 'organisation_id', true]]], [
             ['organisation_id', 'organisations', 'id', 'RESTRICT'],
-            ['created_by_user_id', 'platform_users', 'id', 'RESTRICT'],
+            [['organisation_id', 'created_by_user_id'], 'organisation_memberships', ['organisation_id', 'user_id'], 'RESTRICT'],
             ['product_id', 'products', 'id', 'RESTRICT'],
             ['template_version_id', 'assessment_template_versions', 'id', 'RESTRICT'],
             ['jurisdiction_id', 'ref_jurisdictions', 'id', 'SET NULL'],
@@ -152,7 +152,7 @@ class CreateAssessmentLearningAndGovernance extends Migration
         ], [['organisation_id', 'assessment_id'], ['uploaded_by_user_id']], [
             ['organisation_id', 'organisations', 'id', 'CASCADE'],
             [['assessment_id', 'organisation_id'], 'assessments', ['id', 'organisation_id'], 'CASCADE'],
-            ['uploaded_by_user_id', 'platform_users', 'id', 'RESTRICT'],
+            [['organisation_id', 'uploaded_by_user_id'], 'organisation_memberships', ['organisation_id', 'user_id'], 'RESTRICT'],
         ]);
 
         $this->create('courses', [
@@ -201,10 +201,10 @@ class CreateAssessmentLearningAndGovernance extends Migration
             'enrolled_at' => ['type' => 'DATETIME'],
             'completed_at' => ['type' => 'DATETIME', 'null' => true],
             'created_at' => $this->createdAt(),
-        ], [['organisation_id', 'course_id', 'user_id', true], ['organisation_id', 'course_id', 'id', true]], [
+        ], [['organisation_id', 'course_id', 'user_id', true], ['id', 'organisation_id', true]], [
             ['organisation_id', 'organisations', 'id', 'CASCADE'],
             ['course_id', 'courses', 'id', 'RESTRICT'],
-            ['user_id', 'platform_users', 'id', 'RESTRICT'],
+            [['organisation_id', 'user_id'], 'organisation_memberships', ['organisation_id', 'user_id'], 'RESTRICT'],
         ]);
 
         $this->create('course_progress', [
@@ -231,11 +231,11 @@ class CreateAssessmentLearningAndGovernance extends Migration
             'description' => ['type' => 'TEXT', 'null' => true],
             'created_at' => $this->createdAt(),
             'updated_at' => $this->updatedAt(),
-        ], [['organisation_id'], ['requested_by_user_id'], ['related_product_id'], ['related_assessment_id']], [
+        ], [['organisation_id'], ['requested_by_user_id'], ['related_product_id'], ['related_assessment_id'], ['id', 'organisation_id', true]], [
             ['organisation_id', 'organisations', 'id', 'CASCADE'],
-            ['requested_by_user_id', 'platform_users', 'id', 'RESTRICT'],
+            [['organisation_id', 'requested_by_user_id'], 'organisation_memberships', ['organisation_id', 'user_id'], 'RESTRICT'],
             ['related_product_id', 'products', 'id', 'SET NULL'],
-            ['related_assessment_id', 'assessments', 'id', 'SET NULL'],
+            [['related_assessment_id', 'organisation_id'], 'assessments', ['id', 'organisation_id'], 'RESTRICT'],
         ]);
 
         $this->create('service_engagements', [
@@ -294,7 +294,7 @@ class CreateAssessmentLearningAndGovernance extends Migration
             'created_at' => $this->createdAt(),
         ], [['organisation_id', 'user_id'], ['user_id', 'read_at']], [
             ['organisation_id', 'organisations', 'id', 'CASCADE'],
-            ['user_id', 'platform_users', 'id', 'CASCADE'],
+            [['organisation_id', 'user_id'], 'organisation_memberships', ['organisation_id', 'user_id'], 'CASCADE'],
         ]);
     }
 
