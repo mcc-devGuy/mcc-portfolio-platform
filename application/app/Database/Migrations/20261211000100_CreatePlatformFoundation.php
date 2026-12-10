@@ -305,10 +305,12 @@ class CreatePlatformFoundation extends Migration
     {
         foreach ([
             'product_features', 'product_translations', 'product_versions', 'products',
-            'partner_access_grants', 'partner_client_relationships', 'membership_roles',
-            'role_permissions', 'access_permissions', 'access_roles',
-            'partner_access_grants', 'partner_client_relationships', 'organisation_invitations', 'membership_roles', 'role_permissions', 'access_permissions', 'access_roles', 'organisation_memberships', 'organisations', 'user_password_reset_tokens', 'user_auth_identities', 'platform_users',
-            'ref_jurisdictions', 'ref_locales', 'ref_exchange_rates', 'ref_country_currencies', 'ref_currencies', 'ref_countries',
+            'partner_access_grants', 'partner_client_relationships', 'organisation_invitations',
+            'membership_roles', 'role_permissions', 'access_permissions', 'access_roles',
+            'organisation_memberships', 'organisations',
+            'user_password_reset_tokens', 'user_auth_identities', 'platform_users',
+            'ref_jurisdictions', 'ref_locales', 'ref_exchange_rates',
+            'ref_country_currencies', 'ref_currencies', 'ref_countries',
         ] as $table) {
             $this->forge->dropTable($table, true);
         }
