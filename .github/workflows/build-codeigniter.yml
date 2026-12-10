@@ -22,6 +22,21 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: mcc_platform_test
+          MYSQL_USER: ci
+          MYSQL_PASSWORD: ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
     steps:
       - name: Check out McCarney application layer
         uses: actions/checkout@v7
@@ -62,6 +77,32 @@ jobs:
         env:
           CI_ENVIRONMENT: production
         run: php spark routes
+
+      - name: Verify migrations and reference seeder against MySQL
+        working-directory: /tmp/mcc-app
+        env:
+          CI_ENVIRONMENT: production
+          DB_HOST: 127.0.0.1
+          DB_USER: ci
+          DB_PASSWORD: ci
+          DB_NAME: mcc_platform_test
+        run: |
+          set -euo pipefail
+          trap 'rm -f .env' EXIT
+          cat > .env <<'EOF'
+          CI_ENVIRONMENT = production
+          database.default.hostname = 127.0.0.1
+          database.default.username = ci
+          database.default.password = ci
+          database.default.database = mcc_platform_test
+          database.default.DBDriver = MySQLi
+          database.default.port = 3306
+          EOF
+          php spark migrate
+          php -r '$db = new mysqli("127.0.0.1", "ci", "ci", "mcc_platform_test"); $count = (int) $db->query("SELECT COUNT(*) FROM migrations WHERE version IN (20261211000100, 20261211000200, 20261211000300)")->fetch_row()[0]; if ($count !== 3) { fwrite(STDERR, "Expected 3 completed migrations, got {$count}\\n"); exit(1); } echo "All three migrations applied to MySQL.\\n";'
+          php spark db:seed PlatformReferenceSeeder
+          php spark migrate:status
+          php app/Tests/Database/TenantIsolationSmoke.php
 
       - name: Record build information
         working-directory: /tmp/mcc-app
