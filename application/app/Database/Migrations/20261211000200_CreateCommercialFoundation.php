@@ -235,7 +235,9 @@ class CreateCommercialFoundation extends Migration
         $this->forge->addField($fields);
         $this->forge->addKey('id', true);
         foreach ($keys as $key) {
-            $this->forge->addKey($key, false, false);
+            $unique = is_array($key) && end($key) === true;
+            $columns = $unique ? array_slice($key, 0, -1) : $key;
+            $this->forge->addKey($columns, false, $unique);
         }
         foreach ($foreignKeys as $foreignKey) {
             [$field, $referencedTable, $referencedField, $onDelete] = $foreignKey;
