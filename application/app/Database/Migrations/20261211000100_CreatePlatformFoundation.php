@@ -36,6 +36,19 @@ class CreatePlatformFoundation extends Migration
             'updated_at' => $this->updatedAt(),
         ], [['code', true]]);
 
+        $this->create('ref_country_currencies', [
+            'id' => $this->id(),
+            'country_id' => $this->fk(),
+            'currency_id' => $this->fk(),
+            'valid_from' => ['type' => 'DATE'],
+            'valid_until' => ['type' => 'DATE', 'null' => true],
+            'is_primary' => ['type' => 'BOOLEAN', 'default' => true],
+            'created_at' => $this->createdAt(),
+        ], [['country_id', 'currency_id', 'valid_from', true], ['currency_id']], [
+            ['country_id', 'ref_countries', 'id', 'RESTRICT'],
+            ['currency_id', 'ref_currencies', 'id', 'RESTRICT'],
+        ]);
+
         $this->create('ref_locales', [
             'id' => $this->id(),
             'code' => ['type' => 'VARCHAR', 'constraint' => 12],
@@ -240,7 +253,7 @@ class CreatePlatformFoundation extends Migration
             'partner_access_grants', 'partner_client_relationships', 'membership_roles',
             'role_permissions', 'access_permissions', 'access_roles',
             'organisation_memberships', 'organisations', 'platform_users',
-            'ref_jurisdictions', 'ref_locales', 'ref_currencies', 'ref_countries',
+            'ref_jurisdictions', 'ref_locales', 'ref_country_currencies', 'ref_currencies', 'ref_countries',
         ] as $table) {
             $this->forge->dropTable($table, true);
         }
