@@ -152,7 +152,7 @@ class CreateAssessmentLearningAndGovernance extends Migration
             'completed_at' => ['type' => 'DATETIME', 'null' => true],
             'created_at' => $this->createdAt(),
             'updated_at' => $this->updatedAt(),
-        ], [['organisation_id'], ['created_by_user_id'], ['product_id'], ['template_version_id'], ['jurisdiction_id'], ['locale_id'], [['id', 'organisation_id', true]]], [
+        ], [['organisation_id'], ['created_by_user_id'], ['product_id'], ['template_version_id'], ['jurisdiction_id'], ['locale_id'], ['id', 'organisation_id', true]], [
             ['organisation_id', 'organisations', 'id', 'RESTRICT'],
             [['organisation_id', 'created_by_user_id'], 'organisation_memberships', ['organisation_id', 'user_id'], 'RESTRICT'],
             ['product_id', 'products', 'id', 'RESTRICT'],
