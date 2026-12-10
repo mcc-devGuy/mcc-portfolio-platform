@@ -147,5 +147,95 @@ class PlatformReferenceSeeder extends Seeder
                 ]);
             }
         }
+
+        $roles = [
+            ['platform_admin', 'Platform administrator', 'platform'],
+            ['organisation_owner', 'Organisation owner', 'organisation'],
+            ['organisation_admin', 'Organisation administrator', 'organisation'],
+            ['organisation_member', 'Organisation member', 'organisation'],
+            ['partner_admin', 'Partner administrator', 'partner'],
+            ['partner_consultant', 'Partner consultant', 'partner'],
+            ['product_manager', 'Product manager', 'product'],
+        ];
+        foreach ($roles as [$key, $name, $scope]) {
+            $db->table('access_roles')->ignore(true)->insert([
+                'role_key' => $key,
+                'name' => $name,
+                'scope_type' => $scope,
+                'description' => $name,
+                'is_system' => true,
+                'created_at' => $now,
+            ]);
+        }
+
+        $permissions = [
+            'platform.manage', 'organisation.view', 'organisation.manage',
+            'organisation.members.manage', 'product.access', 'product.manage',
+            'assessment.create', 'assessment.view', 'assessment.export',
+            'partner.relationship.manage', 'partner.client.view',
+            'partner.assessment.manage', 'billing.view', 'billing.manage',
+            'course.enrol', 'course.manage', 'service.request',
+            'service.manage', 'audit.view', 'retention.manage',
+            'data.deletion.manage',
+        ];
+        foreach ($permissions as $permission) {
+            $db->table('access_permissions')->ignore(true)->insert([
+                'permission_key' => $permission,
+                'description' => $permission,
+                'created_at' => $now,
+            ]);
+        }
+
+        $roleIds = [];
+        foreach ($db->table('access_roles')->select('id, role_key')->get()->getResultArray() as $row) {
+            $roleIds[$row['role_key']] = (int) $row['id'];
+        }
+        $permissionIds = [];
+        foreach ($db->table('access_permissions')->select('id, permission_key')->get()->getResultArray() as $row) {
+            $permissionIds[$row['permission_key']] = (int) $row['id'];
+        }
+
+        $rolePermissions = [
+            'platform_admin' => $permissions,
+            'organisation_owner' => [
+                'organisation.view', 'organisation.manage', 'organisation.members.manage',
+                'product.access', 'assessment.create', 'assessment.view', 'assessment.export',
+                'partner.relationship.manage', 'billing.view', 'billing.manage',
+                'course.enrol', 'service.request', 'audit.view',
+            ],
+            'organisation_admin' => [
+                'organisation.view', 'organisation.members.manage', 'product.access',
+                'assessment.create', 'assessment.view', 'assessment.export',
+                'billing.view', 'course.enrol', 'service.request',
+            ],
+            'organisation_member' => [
+                'organisation.view', 'product.access', 'assessment.create',
+                'assessment.view', 'course.enrol', 'service.request',
+            ],
+            'partner_admin' => [
+                'organisation.view', 'organisation.members.manage',
+                'partner.relationship.manage', 'partner.client.view',
+                'partner.assessment.manage', 'course.enrol', 'service.request',
+            ],
+            'partner_consultant' => [
+                'organisation.view', 'partner.client.view',
+                'partner.assessment.manage', 'course.enrol', 'service.request',
+            ],
+            'product_manager' => [
+                'product.manage', 'assessment.view', 'course.manage',
+            ],
+        ];
+
+        foreach ($rolePermissions as $roleKey => $permissionKeys) {
+            foreach ($permissionKeys as $permissionKey) {
+                if (isset($roleIds[$roleKey], $permissionIds[$permissionKey])) {
+                    $db->table('role_permissions')->ignore(true)->insert([
+                        'role_id' => $roleIds[$roleKey],
+                        'permission_id' => $permissionIds[$permissionKey],
+                        'created_at' => $now,
+                    ]);
+                }
+            }
+        }
     }
 }
