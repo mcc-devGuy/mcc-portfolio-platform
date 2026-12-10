@@ -111,3 +111,18 @@ Assessments provide orientation and readiness support; they must not guarantee l
 
 ## 11. Deployment strategy
 Develop locally, commit to GitHub, test, then deploy to a staging or controlled beta environment. Keep a documented rollback procedure. No deployment should modify the existing website or Academy.
+
+
+## 12. Confirmed ecosystem and database foundation
+
+The platform serves individuals, businesses and professional partners through one shared account system. Individual customers receive a personal organisation/workspace; business customers can have multiple employee memberships and role assignments. Product-specific roles supplement organisation-level permissions.
+
+The initial market is Germany, with German and English available from the first release. The reference model separates locale, country, currency and legal jurisdiction so that EU expansion does not require hardcoded assumptions. EUR is the initial operating currency; other EU currencies are represented independently.
+
+Customers may purchase products individually or through bundles. The commercial schema supports one-off purchases, subscriptions, freemium entitlements, invoices and professional services, but payment integration and commercial activation remain phased decisions.
+
+Professional partners have their own organisation accounts. Access to a client requires an approved relationship and explicit, time-bound grants, optionally restricted to selected products. Partner access must be checked server-side for every request.
+
+The shared-database model uses organisation_id on tenant-owned records and composite foreign keys for important parent/child relationships. MySQL does not provide row-level security here; all tenant queries must be organisation-scoped in application services and repositories. Personal customer workspaces use the same isolation model as company workspaces.
+
+See docs/DATABASE_BLUEPRINT.md for the schema domains, migration sequence, tenant invariants, commercial integrity rules, regulatory versioning and rollout safeguards. The migrations are not authorised for production execution until staging migration tests, tenant-isolation tests, backup and recovery verification have passed.
