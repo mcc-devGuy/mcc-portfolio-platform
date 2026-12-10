@@ -15,7 +15,7 @@ final class TenantContext
         public readonly int $organisationId,
     ) {
         if ($userId < 1 || $organisationId < 1) {
-            throw new \\InvalidArgumentException('A valid user and organisation are required.');
+            throw new \InvalidArgumentException('A valid user and organisation are required.');
         }
     }
 }
