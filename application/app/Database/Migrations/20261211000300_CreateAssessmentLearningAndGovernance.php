@@ -48,6 +48,19 @@ class CreateAssessmentLearningAndGovernance extends Migration
             ['reviewed_by_user_id', 'platform_users', 'id', 'SET NULL'],
         ]);
 
+        $this->create('regulatory_rule_translations', [
+            'id' => $this->id(),
+            'rule_id' => $this->fk(),
+            'locale_id' => $this->fk(),
+            'title' => ['type' => 'VARCHAR', 'constraint' => 255],
+            'summary' => ['type' => 'TEXT', 'null' => true],
+            'created_at' => $this->createdAt(),
+            'updated_at' => $this->updatedAt(),
+        ], [['rule_id', 'locale_id', true]], [
+            ['rule_id', 'regulatory_rules', 'id', 'CASCADE'],
+            ['locale_id', 'ref_locales', 'id', 'RESTRICT'],
+        ]);
+
         $this->create('product_obligations', [
             'id' => $this->id(),
             'product_id' => $this->fk(),
@@ -61,6 +74,46 @@ class CreateAssessmentLearningAndGovernance extends Migration
         ], [['product_id', 'obligation_key', true], ['rule_id']], [
             ['product_id', 'products', 'id', 'CASCADE'],
             ['rule_id', 'regulatory_rules', 'id', 'RESTRICT'],
+        ]);
+
+        $this->create('product_obligation_translations', [
+            'id' => $this->id(),
+            'obligation_id' => $this->fk(),
+            'locale_id' => $this->fk(),
+            'title' => ['type' => 'VARCHAR', 'constraint' => 255],
+            'description' => ['type' => 'TEXT', 'null' => true],
+            'applicability_notes' => ['type' => 'TEXT', 'null' => true],
+            'created_at' => $this->createdAt(),
+            'updated_at' => $this->updatedAt(),
+        ], [['obligation_id', 'locale_id', true]], [
+            ['obligation_id', 'product_obligations', 'id', 'CASCADE'],
+            ['locale_id', 'ref_locales', 'id', 'RESTRICT'],
+        ]);
+
+        $this->create('membership_product_roles', [
+            'id' => $this->id(),
+            'membership_id' => $this->fk(),
+            'product_id' => $this->fk(),
+            'role_id' => $this->fk(),
+            'granted_by_user_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
+            'starts_at' => ['type' => 'DATETIME'],
+            'expires_at' => ['type' => 'DATETIME', 'null' => true],
+            'created_at' => $this->createdAt(),
+        ], [['membership_id', 'product_id', 'role_id', true]], [
+            ['membership_id', 'organisation_memberships', 'id', 'CASCADE'],
+            ['product_id', 'products', 'id', 'CASCADE'],
+            ['role_id', 'access_roles', 'id', 'RESTRICT'],
+            ['granted_by_user_id', 'platform_users', 'id', 'SET NULL'],
+        ]);
+
+        $this->create('partner_grant_products', [
+            'id' => $this->id(),
+            'grant_id' => $this->fk(),
+            'product_id' => $this->fk(),
+            'created_at' => $this->createdAt(),
+        ], [['grant_id', 'product_id', true]], [
+            ['grant_id', 'partner_access_grants', 'id', 'CASCADE'],
+            ['product_id', 'products', 'id', 'CASCADE'],
         ]);
 
         $this->create('assessment_templates', [
@@ -283,6 +336,52 @@ class CreateAssessmentLearningAndGovernance extends Migration
             ['actor_user_id', 'platform_users', 'id', 'SET NULL'],
         ]);
 
+        $this->create('data_retention_policies', [
+            'id' => $this->id(),
+            'policy_key' => ['type' => 'VARCHAR', 'constraint' => 100],
+            'data_category' => ['type' => 'VARCHAR', 'constraint' => 80],
+            'jurisdiction_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
+            'retention_days' => ['type' => 'INT', 'unsigned' => true],
+            'trigger_event' => ['type' => 'VARCHAR', 'constraint' => 80],
+            'legal_basis_note' => ['type' => 'TEXT', 'null' => true],
+            'reviewed_at' => ['type' => 'DATETIME', 'null' => true],
+            'is_active' => ['type' => 'BOOLEAN', 'default' => false],
+            'created_at' => $this->createdAt(),
+            'updated_at' => $this->updatedAt(),
+        ], [['policy_key', 'jurisdiction_id', true], ['jurisdiction_id']], [
+            ['jurisdiction_id', 'ref_jurisdictions', 'id', 'SET NULL'],
+        ]);
+
+        $this->create('data_deletion_requests', [
+            'id' => $this->id(),
+            'user_id' => $this->fk(),
+            'organisation_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
+            'request_type' => ['type' => 'VARCHAR', 'constraint' => 40],
+            'request_status' => ['type' => 'VARCHAR', 'constraint' => 24, 'default' => 'received'],
+            'requested_at' => ['type' => 'DATETIME'],
+            'completed_at' => ['type' => 'DATETIME', 'null' => true],
+            'resolution_note' => ['type' => 'TEXT', 'null' => true],
+            'created_at' => $this->createdAt(),
+            'updated_at' => $this->updatedAt(),
+        ], [['user_id'], ['organisation_id'], ['request_status']], [
+            ['user_id', 'platform_users', 'id', 'RESTRICT'],
+            ['organisation_id', 'organisations', 'id', 'SET NULL'],
+        ]);
+
+        $this->create('user_notification_preferences', [
+            'id' => $this->id(),
+            'user_id' => $this->fk(),
+            'notification_key' => ['type' => 'VARCHAR', 'constraint' => 120],
+            'channel' => ['type' => 'VARCHAR', 'constraint' => 24],
+            'locale_id' => $this->fk(),
+            'is_enabled' => ['type' => 'BOOLEAN', 'default' => true],
+            'created_at' => $this->createdAt(),
+            'updated_at' => $this->updatedAt(),
+        ], [['user_id', 'notification_key', 'channel', true]], [
+            ['user_id', 'platform_users', 'id', 'CASCADE'],
+            ['locale_id', 'ref_locales', 'id', 'RESTRICT'],
+        ]);
+
         $this->create('user_notifications', [
             'id' => $this->id(),
             'organisation_id' => $this->fk(),
@@ -301,11 +400,11 @@ class CreateAssessmentLearningAndGovernance extends Migration
     public function down()
     {
         foreach ([
-            'user_notifications', 'audit_events', 'consent_records', 'service_engagements',
-            'service_requests', 'course_progress', 'course_enrolments', 'course_products',
+            'user_notifications', 'user_notification_preferences', 'data_deletion_requests', 'data_retention_policies', 'audit_events', 'consent_records', 'service_engagements',
+            'service_requests', 'course_progress', 'course_enrolments', 'course_products', 'partner_grant_products', 'membership_product_roles', 'product_obligation_translations',
             'course_translations', 'courses', 'assessment_evidence', 'assessment_results',
             'assessment_answers', 'assessments', 'assessment_template_versions',
-            'assessment_templates', 'product_obligations', 'regulatory_rules', 'regulatory_sources',
+            'assessment_templates', 'product_obligations', 'regulatory_rule_translations', 'regulatory_rules', 'regulatory_sources',
         ] as $table) {
             $this->forge->dropTable($table, true);
         }
