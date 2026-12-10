@@ -8,6 +8,7 @@ Provide a shared foundation for practical business assessments, compliance-readi
 ## Architecture
 See:
 - [Platform architecture](docs/ARCHITECTURE.md)
+- [Platform database blueprint](docs/DATABASE_BLUEPRINT.md)
 - [Product module architecture](docs/PRODUCT_MODULES.md)
 - [Common layout and navigation](docs/USER_INTERFACE.md)
 - [McCarney website visual reference](docs/BRAND_REFERENCE.md)
