@@ -115,7 +115,6 @@ class Database extends Config
     //        'DBDriver'   => 'SQLSRV',
     //        'DBPrefix'   => '',
     //        'pConnect'   => false,
-    //        'pConnect'   => false,
     //        'DBDebug'    => true,
     //        'charset'    => 'utf8',
     //        'swapPre'    => '',
