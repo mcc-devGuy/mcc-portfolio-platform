@@ -49,6 +49,19 @@ class CreatePlatformFoundation extends Migration
             ['currency_id', 'ref_currencies', 'id', 'RESTRICT'],
         ]);
 
+        $this->create('ref_exchange_rates', [
+            'id' => $this->id(),
+            'base_currency_id' => $this->fk(),
+            'quote_currency_id' => $this->fk(),
+            'rate' => ['type' => 'DECIMAL', 'constraint' => '20,10'],
+            'rate_source' => ['type' => 'VARCHAR', 'constraint' => 100],
+            'effective_at' => ['type' => 'DATETIME'],
+            'created_at' => $this->createdAt(),
+        ], [['base_currency_id', 'quote_currency_id', 'effective_at', true]], [
+            ['base_currency_id', 'ref_currencies', 'id', 'RESTRICT'],
+            ['quote_currency_id', 'ref_currencies', 'id', 'RESTRICT'],
+        ]);
+
         $this->create('ref_locales', [
             'id' => $this->id(),
             'code' => ['type' => 'VARCHAR', 'constraint' => 12],
@@ -253,7 +266,7 @@ class CreatePlatformFoundation extends Migration
             'partner_access_grants', 'partner_client_relationships', 'membership_roles',
             'role_permissions', 'access_permissions', 'access_roles',
             'organisation_memberships', 'organisations', 'platform_users',
-            'ref_jurisdictions', 'ref_locales', 'ref_country_currencies', 'ref_currencies', 'ref_countries',
+            'ref_jurisdictions', 'ref_locales', 'ref_exchange_rates', 'ref_country_currencies', 'ref_currencies', 'ref_countries',
         ] as $table) {
             $this->forge->dropTable($table, true);
         }
