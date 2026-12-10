@@ -173,7 +173,7 @@ class CreateAssessmentLearningAndGovernance extends Migration
         ], [['assessment_id', 'question_key', true], ['organisation_id', 'assessment_id']], [
             ['organisation_id', 'organisations', 'id', 'CASCADE'],
             [['assessment_id', 'organisation_id'], 'assessments', ['id', 'organisation_id'], 'CASCADE'],
-            ['answered_by_user_id', 'platform_users', 'id', 'SET NULL'],
+            [['organisation_id', 'answered_by_user_id'], 'organisation_memberships', ['organisation_id', 'user_id'], 'RESTRICT'],
         ]);
 
         $this->create('assessment_results', [
@@ -303,7 +303,7 @@ class CreateAssessmentLearningAndGovernance extends Migration
             'updated_at' => $this->updatedAt(),
         ], [['organisation_id', 'engagement_reference', true], ['service_request_id']], [
             ['organisation_id', 'organisations', 'id', 'CASCADE'],
-            ['service_request_id', 'service_requests', 'id', 'SET NULL'],
+            [['service_request_id', 'organisation_id'], 'service_requests', ['id', 'organisation_id'], 'RESTRICT'],
         ]);
 
         $this->create('consent_records', [
