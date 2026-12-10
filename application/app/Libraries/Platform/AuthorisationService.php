@@ -26,6 +26,8 @@ final class AuthorisationService
             ->where('m.membership_status', 'active')
             ->where('o.organisation_status', 'active')
             ->where('o.deleted_at', null)
+            ->where('u.account_status', 'active')
+            ->where('u.deleted_at', null)
             ->get()->getRowArray();
 
         if ($membership === null) {
@@ -115,11 +117,17 @@ final class AuthorisationService
             return false;
         }
 
-        $partnerMembership = $this->db->table('organisation_memberships')
-            ->select('id')
-            ->where('user_id', $partnerUserId)
-            ->where('organisation_id', $partnerOrganisationId)
-            ->where('membership_status', 'active')
+        $partnerMembership = $this->db->table('organisation_memberships m')
+            ->select('m.id')
+            ->join('organisations o', 'o.id = m.organisation_id')
+            ->join('platform_users u', 'u.id = m.user_id')
+            ->where('m.user_id', $partnerUserId)
+            ->where('m.organisation_id', $partnerOrganisationId)
+            ->where('m.membership_status', 'active')
+            ->where('o.organisation_status', 'active')
+            ->where('o.deleted_at', null)
+            ->where('u.account_status', 'active')
+            ->where('u.deleted_at', null)
             ->get()->getRowArray();
 
         if ($partnerMembership === null) {
@@ -129,6 +137,12 @@ final class AuthorisationService
         $grants = $this->db->table('partner_access_grants g')
             ->select('g.id, g.scope_type, g.scope_key, g.access_level')
             ->join('partner_client_relationships r', 'r.id = g.relationship_id')
+            ->join('organisations po', 'po.id = r.partner_organisation_id')
+            ->join('organisations co', 'co.id = r.client_organisation_id')
+            ->where('po.organisation_status', 'active')
+            ->where('po.deleted_at', null)
+            ->where('co.organisation_status', 'active')
+            ->where('co.deleted_at', null)
             ->where('r.partner_organisation_id', $partnerOrganisationId)
             ->where('r.client_organisation_id', $clientOrganisationId)
             ->where('r.relationship_status', 'active')
