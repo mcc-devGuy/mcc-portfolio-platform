@@ -25,6 +25,19 @@ class CreateCommercialFoundation extends Migration
             ['product_id', 'products', 'id', 'CASCADE'],
         ]);
 
+        $this->create('plan_translations', [
+            'id' => $this->id(),
+            'plan_id' => $this->fk(),
+            'locale_id' => $this->fk(),
+            'name' => ['type' => 'VARCHAR', 'constraint' => 160],
+            'description' => ['type' => 'TEXT', 'null' => true],
+            'created_at' => $this->createdAt(),
+            'updated_at' => ['type' => 'DATETIME', 'null' => true],
+        ], [['plan_id', 'locale_id', true]], [
+            ['plan_id', 'product_plans', 'id', 'CASCADE'],
+            ['locale_id', 'ref_locales', 'id', 'RESTRICT'],
+        ]);
+
         $this->create('plan_prices', [
             'id' => $this->id(),
             'plan_id' => $this->fk(),
@@ -53,6 +66,19 @@ class CreateCommercialFoundation extends Migration
             'created_at' => $this->createdAt(),
             'updated_at' => $this->updatedAt(),
         ], [['bundle_key', true]]);
+
+        $this->create('bundle_translations', [
+            'id' => $this->id(),
+            'bundle_id' => $this->fk(),
+            'locale_id' => $this->fk(),
+            'name' => ['type' => 'VARCHAR', 'constraint' => 160],
+            'description' => ['type' => 'TEXT', 'null' => true],
+            'created_at' => $this->createdAt(),
+            'updated_at' => ['type' => 'DATETIME', 'null' => true],
+        ], [['bundle_id', 'locale_id', true]], [
+            ['bundle_id', 'product_bundles', 'id', 'CASCADE'],
+            ['locale_id', 'ref_locales', 'id', 'RESTRICT'],
+        ]);
 
         $this->create('bundle_items', [
             'id' => $this->id(),
@@ -259,7 +285,7 @@ class CreateCommercialFoundation extends Migration
         foreach ([
             'issued_invoices', 'customer_entitlements', 'payment_transactions',
             'order_items', 'customer_orders', 'subscription_items', 'subscriptions',
-            'billing_profiles', 'bundle_prices', 'bundle_items', 'product_bundles', 'plan_prices',
+            'billing_profiles', 'bundle_prices', 'bundle_items', 'bundle_translations', 'product_bundles', 'plan_prices', 'plan_translations',
             'product_plans',
         ] as $table) {
             $this->forge->dropTable($table, true);
