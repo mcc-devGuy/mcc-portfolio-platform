@@ -126,6 +126,9 @@ final class PlatformCoreSmoke extends BaseCommand
             throw $exception;
         } finally {
             // Remove only the uniquely generated disposable records.
+            if (isset($relationshipId)) {
+                $db->table('partner_client_relationships')->where('id', $relationshipId)->delete();
+            }
             foreach ($organisationIds as $organisationId) {
                 $db->table('organisations')->where('id', $organisationId)->delete();
             }
