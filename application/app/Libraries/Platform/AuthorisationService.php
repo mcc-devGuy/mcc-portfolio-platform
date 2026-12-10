@@ -44,6 +44,9 @@ final class AuthorisationService
             return false;
         }
 
+        // Revalidate the selected organisation; TenantContext is not an auth token.
+        $this->resolveTenantContext($context->userId, $context->organisationId);
+
         $baseRole = $this->db->table('organisation_memberships m')
             ->select('p.id')
             ->join('membership_roles mr', 'mr.membership_id = m.id')
@@ -146,7 +149,7 @@ final class AuthorisationService
             ->get()->getResultArray();
 
         foreach ($grants as $grant) {
-            if ($levels[$grant['access_level']] ?? 0 < $levels[$requiredAccessLevel]) {
+            if (($levels[$grant['access_level']] ?? 0) < $levels[$requiredAccessLevel]) {
                 continue;
             }
 
