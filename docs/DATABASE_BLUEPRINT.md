@@ -56,7 +56,7 @@ Migrations are additive and ordered by timestamp:
 
 1. 20261211000100_CreatePlatformFoundation.php
    - Countries, currencies, country-currency validity, exchange rates, locales and jurisdictions.
-   - Users, organisations, memberships, roles and permissions.
+   - Users, federated login identities, password-reset token hashes, organisations, memberships, invitations, roles and permissions.
    - Partner/client relationships and access grants.
    - Product registry, product versions, translations and features.
 
@@ -82,7 +82,8 @@ The reference seeder is PlatformReferenceSeeder. It inserts German and English l
 ### 4.1 Ownership
 
 - Every individual customer receives a personal organisation.
-- Company employees are represented by organisation_memberships.
+- Company employees are represented by organisation_memberships; organisation_invitations supports controlled employee onboarding.
+- user_auth_identities supports linking external identity providers to the same platform user; provider secrets are not stored in this table.
 - A user may belong to multiple organisations.
 - Organisation-owned records carry a non-null organisation_id.
 - Where a child record belongs to a parent record, composite foreign keys include the organisation identifier where applicable.
@@ -182,7 +183,7 @@ This catalogue does not prescribe release order. Product activation requires a r
 ## 10. Validation and rollout
 
 1. Run the GitHub Actions build and syntax checks for every migration and seeder.
-2. Add automated migration tests against a disposable database compatible with the target MySQL/MariaDB version. A successful PHP syntax check alone does not prove that foreign-key DDL is valid.
+2. The CI workflow applies all migrations and the reference seeder against a disposable MySQL 8.4 service, then runs a tenant-isolation smoke test. This verifies DDL execution and selected cross-tenant constraints; it is not a substitute for full application-level authorisation tests.
 3. Review the generated schema and indexes, especially composite tenant foreign keys.
 4. Run migrations and seeder only in a disposable development/staging database first.
 5. Verify tenant-isolation tests with at least two unrelated organisations and one partner with a limited client grant.
