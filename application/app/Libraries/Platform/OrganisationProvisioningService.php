@@ -65,10 +65,10 @@ final class OrganisationProvisioningService
         $localeCode = strtolower(trim($localeCode));
 
         if ($ownerUserId < 1 || $legalName === '' || $displayName === '') {
-            throw new \\InvalidArgumentException('An owner and non-empty organisation names are required.');
+            throw new \InvalidArgumentException('An owner and non-empty organisation names are required.');
         }
         if (! in_array($type, ['personal', 'business'], true)) {
-            throw new \\InvalidArgumentException('Unsupported organisation type.');
+            throw new \InvalidArgumentException('Unsupported organisation type.');
         }
 
         $user = $this->db->table('platform_users')
@@ -94,7 +94,7 @@ final class OrganisationProvisioningService
             ->get()->getRowArray();
 
         if ($country === null || $locale === null) {
-            throw new \\InvalidArgumentException('The requested country or locale is not configured.');
+            throw new \InvalidArgumentException('The requested country or locale is not configured.');
         }
 
         $today = date('Y-m-d');
