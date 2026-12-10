@@ -113,7 +113,7 @@ class CreateCommercialFoundation extends Migration
 
         $this->create('billing_profiles', [
             'id' => $this->id(),
-            'organisation_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
+            'organisation_id' => $this->fk(),
             'user_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
             'legal_name' => ['type' => 'VARCHAR', 'constraint' => 200],
             'address_line_1' => ['type' => 'VARCHAR', 'constraint' => 200],
@@ -126,13 +126,13 @@ class CreateCommercialFoundation extends Migration
             'updated_at' => $this->updatedAt(),
         ], [['organisation_id'], ['user_id'], ['country_id']], [
             ['organisation_id', 'organisations', 'id', 'CASCADE'],
-            ['user_id', 'platform_users', 'id', 'CASCADE'],
+            [['organisation_id', 'user_id'], 'organisation_memberships', ['organisation_id', 'user_id'], 'RESTRICT'],
             ['country_id', 'ref_countries', 'id', 'RESTRICT'],
         ]);
 
         $this->create('subscriptions', [
             'id' => $this->id(),
-            'organisation_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
+            'organisation_id' => $this->fk(),
             'user_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
             'bundle_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
             'bundle_price_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
@@ -146,9 +146,9 @@ class CreateCommercialFoundation extends Migration
             'external_reference' => ['type' => 'VARCHAR', 'constraint' => 160, 'null' => true],
             'created_at' => $this->createdAt(),
             'updated_at' => $this->updatedAt(),
-        ], [['organisation_id'], ['user_id'], ['bundle_id'], ['bundle_price_id'], ['currency_id']], [
+        ], [['organisation_id'], ['user_id'], ['bundle_id'], ['bundle_price_id'], ['currency_id'], ['id', 'organisation_id', true]], [
             ['organisation_id', 'organisations', 'id', 'RESTRICT'],
-            ['user_id', 'platform_users', 'id', 'RESTRICT'],
+            [['organisation_id', 'user_id'], 'organisation_memberships', ['organisation_id', 'user_id'], 'RESTRICT'],
             ['bundle_id', 'product_bundles', 'id', 'SET NULL'],
             ['bundle_price_id', 'bundle_prices', 'id', 'SET NULL'],
             ['currency_id', 'ref_currencies', 'id', 'RESTRICT'],
@@ -156,6 +156,7 @@ class CreateCommercialFoundation extends Migration
 
         $this->create('subscription_items', [
             'id' => $this->id(),
+            'organisation_id' => $this->fk(),
             'subscription_id' => $this->fk(),
             'product_id' => $this->fk(),
             'plan_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
@@ -163,8 +164,9 @@ class CreateCommercialFoundation extends Migration
             'quantity' => ['type' => 'INT', 'unsigned' => true, 'default' => 1],
             'unit_amount' => ['type' => 'DECIMAL', 'constraint' => '13,4'],
             'created_at' => $this->createdAt(),
-        ], [['subscription_id'], ['product_id'], ['plan_id'], ['plan_price_id']], [
-            ['subscription_id', 'subscriptions', 'id', 'CASCADE'],
+        ], [['organisation_id', 'subscription_id'], ['product_id'], ['plan_id'], ['plan_price_id']], [
+            ['organisation_id', 'organisations', 'id', 'CASCADE'],
+            [['subscription_id', 'organisation_id'], 'subscriptions', ['id', 'organisation_id'], 'CASCADE'],
             ['product_id', 'products', 'id', 'RESTRICT'],
             ['plan_id', 'product_plans', 'id', 'SET NULL'],
             ['plan_price_id', 'plan_prices', 'id', 'SET NULL'],
@@ -173,9 +175,9 @@ class CreateCommercialFoundation extends Migration
         $this->create('customer_orders', [
             'id' => $this->id(),
             'order_number' => ['type' => 'VARCHAR', 'constraint' => 40],
-            'organisation_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
+            'organisation_id' => $this->fk(),
             'user_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
-            'billing_profile_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
+            'billing_profile_id => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
             'currency_id' => $this->fk(),
             'status' => ['type' => 'VARCHAR', 'constraint' => 24, 'default' => 'draft'],
             'subtotal' => ['type' => 'DECIMAL', 'constraint' => '13,4', 'default' => 0],
@@ -184,17 +186,18 @@ class CreateCommercialFoundation extends Migration
             'placed_at' => ['type' => 'DATETIME', 'null' => true],
             'created_at' => $this->createdAt(),
             'updated_at' => $this->updatedAt(),
-        ], [['order_number', true], ['organisation_id'], ['user_id'], ['currency_id']], [
+        ], [['order_number', true], ['organisation_id'], ['user_id'], ['currency_id'], ['id', 'organisation_id', true]], [
             ['organisation_id', 'organisations', 'id', 'RESTRICT'],
-            ['user_id', 'platform_users', 'id', 'RESTRICT'],
+            [['organisation_id', 'user_id'], 'organisation_memberships', ['organisation_id', 'user_id'], 'RESTRICT'],
             ['billing_profile_id', 'billing_profiles', 'id', 'SET NULL'],
             ['currency_id', 'ref_currencies', 'id', 'RESTRICT'],
         ]);
 
         $this->create('order_items', [
             'id' => $this->id(),
+            'organisation_id' => $this->fk(),
             'order_id' => $this->fk(),
-            'product_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
+            'product_id => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
             'plan_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
             'bundle_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
             'plan_price_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
@@ -208,8 +211,9 @@ class CreateCommercialFoundation extends Migration
             'tax_amount' => ['type' => 'DECIMAL', 'constraint' => '13,4', 'default' => 0],
             'line_total' => ['type' => 'DECIMAL', 'constraint' => '13,4'],
             'created_at' => $this->createdAt(),
-        ], [['order_id'], ['product_id'], ['plan_id'], ['bundle_id'], ['plan_price_id'], ['bundle_price_id'], ['tax_jurisdiction_id']], [
-            ['order_id', 'customer_orders', 'id', 'CASCADE'],
+        ], [['organisation_id', 'order_id'], ['product_id'], ['plan_id'], ['bundle_id'], ['plan_price_id'], ['bundle_price_id'], ['tax_jurisdiction_id']], [
+            ['organisation_id', 'organisations', 'id', 'CASCADE'],
+            [['order_id', 'organisation_id'], 'customer_orders', ['id', 'organisation_id'], 'CASCADE'],
             ['product_id', 'products', 'id', 'SET NULL'],
             ['plan_id', 'product_plans', 'id', 'SET NULL'],
             ['bundle_id', 'product_bundles', 'id', 'SET NULL'],
@@ -220,6 +224,7 @@ class CreateCommercialFoundation extends Migration
 
         $this->create('payment_transactions', [
             'id' => $this->id(),
+            'organisation_id' => $this->fk(),
             'order_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
             'subscription_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
             'provider' => ['type' => 'VARCHAR', 'constraint' => 40],
@@ -230,17 +235,18 @@ class CreateCommercialFoundation extends Migration
             'status' => ['type' => 'VARCHAR', 'constraint' => 24, 'default' => 'pending'],
             'processed_at' => ['type' => 'DATETIME', 'null' => true],
             'created_at' => $this->createdAt(),
-        ], [['order_id'], ['subscription_id'], ['provider_reference'], ['idempotency_key'], ['currency_id']], [
-            ['order_id', 'customer_orders', 'id', 'SET NULL'],
-            ['subscription_id', 'subscriptions', 'id', 'SET NULL'],
+        ], [['organisation_id', 'order_id'], ['organisation_id', 'subscription_id'], ['provider_reference'], ['provider', 'idempotency_key', true], ['currency_id']], [
+            ['organisation_id', 'organisations', 'id', 'CASCADE'],
+            [['order_id', 'organisation_id'], 'customer_orders', ['id', 'organisation_id'], 'RESTRICT'],
+            [['subscription_id', 'organisation_id'], 'subscriptions', ['id', 'organisation_id'], 'RESTRICT'],
             ['currency_id', 'ref_currencies', 'id', 'RESTRICT'],
         ]);
 
         $this->create('customer_entitlements', [
             'id' => $this->id(),
-            'organisation_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
+            'organisation_id' => $this->fk(),
             'user_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
-            'product_id' => $this->fk(),
+            'product_id => $this->fk(),
             'feature_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
             'source_type' => ['type' => 'VARCHAR', 'constraint' => 24],
             'source_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
@@ -250,16 +256,17 @@ class CreateCommercialFoundation extends Migration
             'created_at' => $this->createdAt(),
         ], [['organisation_id'], ['user_id'], ['product_id'], ['feature_id'], ['source_type', 'source_id']], [
             ['organisation_id', 'organisations', 'id', 'CASCADE'],
-            ['user_id', 'platform_users', 'id', 'CASCADE'],
+            [['organisation_id', 'user_id'], 'organisation_memberships', ['organisation_id', 'user_id'], 'RESTRICT'],
             ['product_id', 'products', 'id', 'CASCADE'],
             ['feature_id', 'product_features', 'id', 'SET NULL'],
         ]);
 
         $this->create('issued_invoices', [
             'id' => $this->id(),
+            'organisation_id' => $this->fk(),
             'order_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
             'subscription_id' => ['type' => 'BIGINT', 'constraint' => 20, 'unsigned' => true, 'null' => true],
-            'invoice_number' => ['type' => 'VARCHAR', 'constraint' => 60],
+            'invoice_number => ['type' => 'VARCHAR', 'constraint' => 60],
             'invoice_date' => ['type' => 'DATE'],
             'due_date' => ['type' => 'DATE', 'null' => true],
             'currency_id' => $this->fk(),
@@ -273,9 +280,10 @@ class CreateCommercialFoundation extends Migration
             'voided_at' => ['type' => 'DATETIME', 'null' => true],
             'document_storage_key' => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true],
             'created_at' => $this->createdAt(),
-        ], [['invoice_number', true], ['order_id'], ['subscription_id'], ['currency_id']], [
-            ['order_id', 'customer_orders', 'id', 'SET NULL'],
-            ['subscription_id', 'subscriptions', 'id', 'SET NULL'],
+        ], [['invoice_number', true], ['organisation_id', 'order_id'], ['organisation_id', 'subscription_id'], ['currency_id']], [
+            ['organisation_id', 'organisations', 'id', 'CASCADE'],
+            [['order_id', 'organisation_id'], 'customer_orders', ['id', 'organisation_id'], 'RESTRICT'],
+            [['subscription_id', 'organisation_id'], 'subscriptions', ['id', 'organisation_id'], 'RESTRICT'],
             ['currency_id', 'ref_currencies', 'id', 'RESTRICT'],
         ]);
     }
