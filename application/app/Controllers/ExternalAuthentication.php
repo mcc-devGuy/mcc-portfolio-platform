@@ -98,11 +98,16 @@ final class ExternalAuthentication extends BaseController
             // Resolve strictly by provider+subject. Provider email is deliberately
             // not passed to the account lookup and cannot trigger auto-linking.
             $userId = $this->identities()->authenticateLinkedIdentity($provider, $claims['sub']);
-            if ($userId === null || ! $this->auth()->loginWithPlatformUserId($userId, $provider)) {
+            if ($userId === null || ! $this->auth()->loginWithPlatformUserId(
+                $userId,
+                $provider,
+                (string) $this->request->getIPAddress(),
+            )) {
                 throw new RuntimeException('No active McCarney account is linked to this identity.');
             }
 
-            return redirect()->to('/');
+            $mfa = new \App\Libraries\Platform\PlatformMfaService(db_connect(), service('session'));
+            return redirect()->to($mfa->hasPendingLoginChallenge() ? '/mfa/challenge' : '/');
         } catch (Throwable $e) {
             log_message('warning', 'External sign-in callback failed for {provider}: {message}', [
                 'provider' => $provider,

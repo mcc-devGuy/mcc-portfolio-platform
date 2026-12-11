@@ -124,7 +124,13 @@ final class PlatformAuthenticationService
             $this->db->table('platform_users')->where('id', (int) $user['id'])
                 ->update(['password_hash' => password_hash($password, PASSWORD_DEFAULT), 'updated_at' => $now]);
         }
-        $this->establishSession((int) $user['id'], $now, 'password', $ipAddress);
+        $userId = (int) $user['id'];
+        $mfa = new PlatformMfaService($this->db, $this->session);
+        if ($mfa->isEnabled($userId)) {
+            $mfa->beginLoginChallenge($userId, 'password', $ipAddress);
+            return true;
+        }
+        $this->establishSession($userId, $now, 'password', $ipAddress);
         return true;
     }
 
@@ -132,8 +138,12 @@ final class PlatformAuthenticationService
      * Establish a session for an active account resolved from a validated
      * provider+subject pair. This method never accepts an email address.
      */
-    public function loginWithPlatformUserId(int $userId, string $authMethod = 'external'): bool
-    {
+    public function loginWithPlatformUserId(
+        int $userId,
+        string $authMethod = 'external',
+        string $ipAddress = '',
+        bool $mfaVerified = false,
+    ): bool {
         $now = date('Y-m-d H:i:s');
         $user = $this->db->table('platform_users')->select('id')
             ->where('id', $userId)->where('account_status', 'active')
@@ -141,7 +151,14 @@ final class PlatformAuthenticationService
         if ($user === null) {
             return false;
         }
-        $this->establishSession($userId, $now, $authMethod);
+        if (! $mfaVerified) {
+            $mfa = new PlatformMfaService($this->db, $this->session);
+            if ($mfa->isEnabled($userId)) {
+                $mfa->beginLoginChallenge($userId, $authMethod, $ipAddress);
+                return true;
+            }
+        }
+        $this->establishSession($userId, $now, $authMethod, $ipAddress);
         return true;
     }
 

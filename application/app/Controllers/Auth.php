@@ -71,7 +71,8 @@ final class Auth extends BaseController
         $email = (string) $this->request->getPost('email');
         $password = (string) $this->request->getPost('password');
         if ($this->auth()->login($email, $password, (string) $this->request->getIPAddress())) {
-            return redirect()->to('/');
+            $mfa = new \App\Libraries\Platform\PlatformMfaService(db_connect(), service('session'));
+            return redirect()->to($mfa->hasPendingLoginChallenge() ? '/mfa/challenge' : '/');
         }
         return view('auth/login', [
             'error' => 'Sign-in failed. Check your details, verify your email, or try again later.',
