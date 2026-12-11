@@ -148,6 +148,66 @@ final class SupportCaseService
         }
     }
 
+
+    /** Customer-visible conversation only; deliberately excludes internal notes. */
+    public function listPublicMessages(int $actorId, ?string $sessionToken, int $caseId): array
+    {
+        $this->assertPermission($actorId, $sessionToken, 'support.cases.view');
+        $case = $this->db->table('service_requests')->select('id, organisation_id')->where('id', $caseId)->get()->getRowArray();
+        if ($case === null) {
+            throw new RuntimeException('Support case not found.');
+        }
+        return $this->db->table('support_case_messages m')
+            ->select('m.id, m.author_user_id, m.author_type, m.body, m.created_at, u.display_name AS author_name')
+            ->join('platform_users u', 'u.id = m.author_user_id')
+            ->where('m.service_request_id', $caseId)
+            ->where('m.organisation_id', (int) $case['organisation_id'])
+            ->orderBy('m.created_at', 'ASC')->orderBy('m.id', 'ASC')
+            ->get()->getResultArray();
+    }
+
+    /** Send a customer-visible reply. Internal notes remain a separate resource. */
+    public function addPublicReply(int $actorId, ?string $sessionToken, int $caseId, string $body, ?string $ipAddress = null): int
+    {
+        $this->assertPermission($actorId, $sessionToken, 'support.cases.manage');
+        $body = trim($body);
+        $length = mb_strlen($body, 'UTF-8');
+        if ($length < 1 || $length > 4000) {
+            throw new \\InvalidArgumentException('Replies must contain between 1 and 4,000 characters.');
+        }
+        $this->db->transBegin();
+        try {
+            $case = $this->lockCase($caseId);
+            if ($case['request_status'] === 'closed') {
+                throw new \\InvalidArgumentException('Closed support cases cannot receive replies.');
+            }
+            $now = date('Y-m-d H:i:s');
+            $this->db->table('support_case_messages')->insert([
+                'service_request_id' => $caseId,
+                'organisation_id' => (int) $case['organisation_id'],
+                'author_user_id' => $actorId,
+                'author_type' => 'support',
+                'body' => $body,
+                'created_at' => $now,
+            ]);
+            $messageId = (int) $this->db->insertID();
+            if (in_array($case['request_status'], ['new', 'open'], true)) {
+                $this->db->table('service_requests')->where('id', $caseId)
+                    ->where('organisation_id', (int) $case['organisation_id'])
+                    ->update(['request_status' => 'pending_customer', 'updated_at' => $now]);
+            }
+            $this->writeAudit($actorId, (int) $case['organisation_id'], 'support.case.public_reply_added', $caseId, [
+                'message_id' => $messageId,
+                'character_count' => $length,
+            ], $ipAddress, $now);
+            $this->commitOrFail();
+            return $messageId;
+        } catch (Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
+    }
+
     public function assign(int $actorId, ?string $sessionToken, int $caseId, int $assigneeId, ?string $ipAddress = null): void
     {
         $this->assertPermission($actorId, $sessionToken, 'support.cases.manage');
