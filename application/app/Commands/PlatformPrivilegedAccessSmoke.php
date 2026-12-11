@@ -87,6 +87,19 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
                 'revoked_at' => null,
             ]);
 
+            $recipientSessionToken = bin2hex(random_bytes(32));
+            $db->table('platform_user_sessions')->insert([
+                'user_id' => $ids['recipient'],
+                'session_token_hash' => hash('sha256', $recipientSessionToken),
+                'session_version' => 1,
+                'auth_method' => 'password',
+                'mfa_verified' => 0,
+                'created_at' => $now,
+                'last_seen_at' => $now,
+                'expires_at' => date('Y-m-d H:i:s', time() + 3600),
+                'revoked_at' => null,
+            ]);
+
             foreach (['verified' => 1, 'password' => 0] as $kind => $mfaVerified) {
                 $db->table('platform_user_sessions')->insert([
                     'user_id' => $ids['admin'],
@@ -138,6 +151,11 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
                 ->where('role_id', $roleIds['support'])->where('revoked_at', null)->countAllResults() !== 1) {
                 throw new RuntimeException('A valid MFA-gated platform role assignment was not persisted.');
             }
+            if ($db->table('platform_user_sessions')->where('user_id', $ids['recipient'])
+                ->where('session_token_hash', hash('sha256', $recipientSessionToken))
+                ->where('revoked_at', null)->countAllResults() !== 0) {
+                throw new RuntimeException('A privileged role grant did not invalidate the recipient’s existing session.');
+            }
 
             self::expectDenied(fn () => $service->revokeRole(
                 $ids['admin'], $tokens['verified'], $ids['admin'], $roleIds['admin'],
@@ -148,6 +166,11 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
             if ($service->isPlatformAdministrator($ids['admin'])
                 || ! $service->isPlatformAdministrator($ids['recipient'])) {
                 throw new RuntimeException('Platform administrator succession or revocation failed.');
+            }
+            if ($db->table('platform_user_sessions')->where('user_id', $ids['admin'])
+                ->where('session_token_hash', hash('sha256', $tokens['verified']))
+                ->where('revoked_at', null)->countAllResults() !== 0) {
+                throw new RuntimeException('A platform role revocation did not invalidate the former administrator’s sessions.');
             }
 
             $auditCount = $db->table('audit_events')
