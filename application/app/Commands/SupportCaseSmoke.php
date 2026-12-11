@@ -79,11 +79,6 @@ final class SupportCaseSmoke extends BaseCommand
                 'assignment_key' => bin2hex(random_bytes(16)),
                 'assigned_by_user_id' => null, 'assigned_at' => $now, 'revoked_at' => null,
             ]);
-            $db->table('platform_user_mfa')->insert([
-                'user_id' => $ids['agent'], 'secret_ciphertext' => 'ci-only-placeholder',
-                'enabled_at' => $now, 'last_used_step' => null, 'failed_attempts' => 0,
-                'locked_until' => null, 'created_at' => $now, 'updated_at' => $now,
-            ]);
             $viewerRole = $db->table('access_roles')->where('role_key', 'support_viewer')
                 ->where('scope_type', 'platform')->get()->getRowArray();
             if ($viewerRole === null) {
@@ -102,10 +97,11 @@ final class SupportCaseSmoke extends BaseCommand
                 ]);
                 $db->table('platform_user_sessions')->insert([
                     'user_id' => $ids[$userKey], 'session_token_hash' => hash('sha256', $sessionToken),
-                'session_version' => 1, 'auth_method' => 'password', 'mfa_verified' => 1,
-                'created_at' => $now, 'last_seen_at' => $now,
-                'expires_at' => date('Y-m-d H:i:s', time() + 3600), 'revoked_at' => null,
-            ]);
+                    'session_version' => 1, 'auth_method' => 'password', 'mfa_verified' => 1,
+                    'created_at' => $now, 'last_seen_at' => $now,
+                    'expires_at' => date('Y-m-d H:i:s', time() + 3600), 'revoked_at' => null,
+                ]);
+            }
 
             $db->table('service_requests')->insert([
                 'organisation_id' => $orgId, 'requested_by_user_id' => $ids['requester'],
