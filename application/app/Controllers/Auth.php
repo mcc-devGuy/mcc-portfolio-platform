@@ -59,7 +59,10 @@ final class Auth extends BaseController
     public function login()
     {
         if ($this->request->getMethod(true) !== 'POST') {
-            return view('auth/login', ['externalProviders' => $this->externalProviders()]);
+            return view('auth/login', [
+                'externalProviders' => $this->externalProviders(),
+                'externalError' => in_array((string) $this->request->getGet('external'), ['failed', 'unavailable'], true),
+            ]);
         }
         $email = (string) $this->request->getPost('email');
         $password = (string) $this->request->getPost('password');
@@ -112,7 +115,7 @@ final class Auth extends BaseController
     /** @return list<array{key:string,label:string,enabled:bool}> */
     private function externalProviders(): array
     {
-        $config = config(\\Config\\FederatedIdentity::class);
+        $config = config(\Config\FederatedIdentity::class);
         $labels = ['google' => 'Google', 'microsoft' => 'Microsoft'];
         $providers = [];
         foreach ($config->providers as $key => $settings) {
