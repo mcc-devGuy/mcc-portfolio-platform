@@ -39,6 +39,7 @@ A successful CI build is necessary but is not sufficient. CI uses disposable ser
 - [ ] Run cross-tenant negative tests for every product data type, including assessments, evidence, reports, course records, orders and service engagements.
 - [ ] Verify partner access requires an active relationship and explicit, unexpired grant, with product scope and access level checked server-side on every request.
 - [ ] Verify organisation membership, product roles, invitations, revocation and account suspension cannot be bypassed through direct requests or identifier substitution.
+- [ ] Verify role-scope boundaries: platform roles cannot be assigned as tenant-wide authority, product roles require the exact product context, and partner access requires partner-scoped permissions plus the explicit client grant.
 - [ ] Confirm database credentials are least-privilege and not shared with the corporate website or Academy.
 - [ ] Verify private uploads, generated reports, logs, session files and configuration are outside public document roots and cannot be fetched directly.
 
