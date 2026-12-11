@@ -129,11 +129,17 @@
     };
     const loadAgents = async () => {
         if (agentsLoaded) return;
-        const data = await request('/agents');
-        assignee.replaceChildren(new Option(t('chooseAgent'),''));
-        (data.items || []).forEach(agent => assignee.appendChild(new Option(agent.display_name+' · '+agent.email,agent.id)));
-        if (!(data.items || []).length) assignee.appendChild(new Option(t('noAgents'),''));
-        agentsLoaded = true;
+        try {
+            const data = await request('/agents');
+            assignee.replaceChildren(new Option(t('chooseAgent'),''));
+            (data.items || []).forEach(agent => assignee.appendChild(new Option(agent.display_name+' · '+agent.email,agent.id)));
+            if (!(data.items || []).length) assignee.appendChild(new Option(t('noAgents'),''));
+            agentsLoaded = true;
+            document.querySelector('.support-assign').hidden = false;
+        } catch (error) {
+            document.querySelector('.support-assign').hidden = true;
+            if (error.message !== 'forbidden') throw error;
+        }
     };
     const renderHistory = assignments => {
         const target = document.getElementById('support-assignment-history');
