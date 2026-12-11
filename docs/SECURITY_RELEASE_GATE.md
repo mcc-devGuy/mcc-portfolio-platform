@@ -32,14 +32,15 @@ A successful CI build is necessary but is not sufficient. CI uses disposable ser
 - [ ] Email verification links require an explicit CSRF-protected POST confirmation; a GET by an email security scanner must not activate an account.
 - [ ] Add upstream rate limiting/WAF protection and review the current database login lockout against denial-of-service risks.
 - [ ] Verify TOTP enrolment, encrypted secret storage, sign-in challenge enforcement for both password and Google/Microsoft OIDC, time-step replay rejection, failed-attempt lockout and single-use recovery codes.
-- [ ] MFA is currently opt-in. Before granting production administrator, support or partner privileges, make MFA mandatory through an enforced role/permission policy; do not treat availability of the setting as mandatory coverage.
+- [ ] Partner-to-client authorisation requires the exact current session to be recorded as MFA-verified; test password-only denial, MFA challenge success, recovery-code success, session revocation and expiry.
+- [ ] Platform administrator/support routes and privileged role assignment are not implemented yet. Do not create or grant these privileges until their session-level MFA gate and target-account MFA enrolment policy are implemented and tested. MFA availability alone is not mandatory coverage.
 - [ ] Define passkey requirements and recovery/support procedures before enabling privileged production access.
 
 ## 3. Tenant, partner and data isolation
 
 - [ ] Review every tenant-owned read/write path for organisation scoping. Composite foreign keys are defence-in-depth, not a substitute for application authorisation.
 - [ ] Run cross-tenant negative tests for every product data type, including assessments, evidence, reports, course records, orders and service engagements.
-- [ ] Verify partner access requires an active relationship and explicit, unexpired grant, with product scope and access level checked server-side on every request.
+- [ ] Verify partner access requires an active relationship and explicit, unexpired grant, with product scope and access level checked server-side on every request. The authorisation call must include the current session token so the MFA assurance check cannot be bypassed.
 - [ ] Verify organisation membership, product roles, invitations, revocation and account suspension cannot be bypassed through direct requests or identifier substitution.
 - [ ] Verify role-scope boundaries: platform roles cannot be assigned as tenant-wide authority, product roles require the exact product context, and partner access requires partner-scoped permissions plus the explicit client grant.
 - [ ] Confirm database credentials are least-privilege and not shared with the corporate website or Academy.

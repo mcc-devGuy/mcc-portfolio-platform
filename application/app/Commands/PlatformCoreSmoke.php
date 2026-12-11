@@ -59,6 +59,21 @@ final class PlatformCoreSmoke extends BaseCommand
             );
 
             $authorisation = new AuthorisationService($db);
+            $partnerSessionToken = bin2hex(random_bytes(32));
+            $unverifiedSessionToken = bin2hex(random_bytes(32));
+            foreach ([[$partnerSessionToken, 1], [$unverifiedSessionToken, 0]] as [$token, $mfaVerified]) {
+                $db->table('platform_user_sessions')->insert([
+                    'user_id' => $userIds['partner'],
+                    'session_token_hash' => hash('sha256', $token),
+                    'session_version' => 1,
+                    'auth_method' => 'password',
+                    'mfa_verified' => $mfaVerified,
+                    'created_at' => $now,
+                    'last_seen_at' => $now,
+                    'expires_at' => date('Y-m-d H:i:s', time() + 3600),
+                    'revoked_at' => null,
+                ]);
+            }
             $context = $authorisation->resolveTenantContext(
                 $userIds['partner'],
                 $organisationIds['partner'],
@@ -232,8 +247,15 @@ final class PlatformCoreSmoke extends BaseCommand
                     $organisationIds['client'],
                     $targetProduct,
                     $level,
+                    $partnerSessionToken,
                 );
 
+            if ($authorisation->canAccessClientOrganisation(
+                $userIds['partner'], $organisationIds['partner'], $organisationIds['client'],
+                $productId, 'read', $unverifiedSessionToken,
+            )) {
+                throw new RuntimeException('A password-only session incorrectly received partner client access.');
+            }
             if (! $canAccess($productId, 'read') || ! $canAccess($productId, 'write')) {
                 throw new RuntimeException('A valid product-scoped partner grant was not recognised.');
             }

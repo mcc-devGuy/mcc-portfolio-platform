@@ -33,7 +33,11 @@ CI's `platform:smoke` test exercises cross-tenant context substitution, misassig
 
 ## Multi-factor authentication
 
-Accounts may opt in to RFC 6238 TOTP. Once enabled, password and linked Google/Microsoft sign-ins stop before session creation and require a short-lived second-factor challenge. TOTP secrets are encrypted at rest using a dedicated libsodium secretbox key; recovery codes are persisted only as hashes and are single-use. The service rejects reused TOTP time steps and applies a temporary lock after repeated failures. MFA is not yet mandatory by role: privileged production access must remain blocked until an enforced administrator/support/partner policy is implemented and verified.
+Accounts may opt in to RFC 6238 TOTP. Once enabled, password and linked Google/Microsoft sign-ins stop before session creation and require a short-lived second-factor challenge. TOTP secrets are encrypted at rest using a dedicated libsodium secretbox key; recovery codes are persisted only as hashes and are single-use. The service rejects reused TOTP time steps and applies a temporary lock after repeated failures.
+
+Each server-side session now records its own `mfa_verified` assurance flag. It is set only when the TOTP or one-time recovery challenge succeeds; password-only sessions remain false. Partner-to-client authorisation requires the exact session token and verifies that the corresponding session is active, unrevoked, unexpired, current for the user's session version, and MFA-verified. An MFA-enabled account on a different device does not satisfy this check. All partner product endpoints must pass the current session token to `canAccessClientOrganisation()` / `assertClientAccess()`; omitting it fails closed.
+
+There are not yet platform-administration or support-management routes, nor a general role-assignment workflow. Their creation must include an explicit MFA-verified-session gate and target-account MFA enrolment policy before privileged roles are assignable. This increment does not claim that those future controls already exist.
 
 ## Response headers
 

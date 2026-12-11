@@ -119,7 +119,12 @@ final class AuthorisationService
         int $clientOrganisationId,
         ?int $productId = null,
         string $requiredAccessLevel = 'read',
+        ?string $sessionToken = null,
     ): bool {
+        if (! $this->hasMfaVerifiedSession($partnerUserId, $sessionToken)) {
+            return false;
+        }
+
         $levels = ['read' => 1, 'write' => 2, 'admin' => 3];
         if (! isset($levels[$requiredAccessLevel])) {
             return false;
@@ -221,12 +226,31 @@ final class AuthorisationService
         return false;
     }
 
+    /** Partner access is bound to the exact current session, not merely an MFA-enabled account. */
+    private function hasMfaVerifiedSession(int $userId, ?string $sessionToken): bool
+    {
+        if ($userId < 1 || ! is_string($sessionToken) || ! preg_match('/^[a-f0-9]{64}$/', $sessionToken)) {
+            return false;
+        }
+
+        return $this->db->query(
+            'SELECT s.id FROM platform_user_sessions s
+             INNER JOIN platform_users u ON u.id = s.user_id
+             WHERE s.user_id = ? AND s.session_token_hash = ?
+               AND s.mfa_verified = 1 AND s.revoked_at IS NULL
+               AND s.expires_at > ? AND s.session_version = u.session_version
+               AND u.account_status = ? AND u.deleted_at IS NULL',
+            [$userId, hash('sha256', $sessionToken), date('Y-m-d H:i:s'), 'active'],
+        )->getRowArray() !== null;
+    }
+
     public function assertClientAccess(
         int $partnerUserId,
         int $partnerOrganisationId,
         int $clientOrganisationId,
         ?int $productId = null,
         string $requiredAccessLevel = 'read',
+        ?string $sessionToken = null,
     ): void {
         if (! $this->canAccessClientOrganisation(
             $partnerUserId,
@@ -234,6 +258,7 @@ final class AuthorisationService
             $clientOrganisationId,
             $productId,
             $requiredAccessLevel,
+            $sessionToken,
         )) {
             throw new PlatformAccessDenied('No active partner grant permits this client access.');
         }
