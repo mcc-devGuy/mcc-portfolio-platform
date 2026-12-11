@@ -35,6 +35,8 @@ final class SupportCaseSmoke extends BaseCommand
             if (PlatformRoleAuthorizationFilter::resolvePermission('/support/cases', 'GET') !== 'support.cases.view'
                 || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/12', 'GET') !== 'support.cases.view'
                 || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/12/status', 'POST') !== 'support.cases.manage'
+                || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/12/notes', 'GET') !== 'support.cases.view'
+                || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/12/notes', 'POST') !== 'support.cases.manage'
                 || PlatformRoleAuthorizationFilter::resolvePermission('/support/unknown', 'GET') !== null) {
                 throw new RuntimeException('Support route permission mapping is not specific or default-deny.');
             }
