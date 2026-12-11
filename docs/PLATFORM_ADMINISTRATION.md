@@ -1,52 +1,40 @@
-# Platform administration backend foundation
+# Platform administration and support operations
 
-## Scope
+## Platform administration console
 
-This increment provides a protected browser administration console at `/platform-admin/console`, backed by the protected JSON API. It is not a public page: central authentication, exact-session MFA assurance and the `platform.users.manage` permission are required before the console is rendered.
+The protected browser console is available at `/platform-admin/console`. It requires central authentication, an exact-session MFA assurance record and the `platform.users.manage` permission. Its account, organisation, role and audit APIs each retain their own resource permission checks.
 
-All endpoints are under `/platform-admin/*` and traverse the central authentication filter, exact-session MFA assurance filter, and resource-specific platform permission filter. State-changing endpoints additionally use CodeIgniter CSRF protection. The existing privileged role service repeats the actor's exact MFA-session and active platform-administrator checks inside the transaction.
+The console does not expose assessment answers, evidence content, tenant documents, payment data, raw audit metadata or IP hashes. Support-agent permissions do not grant platform administration access.
 
-## Console
+## Support case workflow
 
-The console provides bilingual English/German navigation for account and organisation directories, platform role history and assignment/revocation, and read-only audit events. It uses same-origin requests, the session CSRF token for role mutations, safe text rendering, pagination and server-side permission checks on every API request. A successful role mutation reloads the page to obtain the newly rotated CSRF token.
+The support API operates only on customer-created `service_requests`; it is not a general tenant data browser.
 
-The console does not expose assessment answers, evidence content, tenant documents, payment data, raw audit metadata or IP hashes. Users without the relevant resource permission see a denied state for that section; support-agent permissions do not grant platform administration access. The console page itself requires `platform.users.manage`; its tabs call APIs with their own independent permissions.
-
-## Endpoints
-
-| Method | Endpoint | Required permission | Purpose |
+| Method | Endpoint | Permission | Purpose |
 |---|---|---|---|
-| GET | `/platform-admin/users` | `platform.users.manage` | Paginated account directory; supports `q`, `status`, `page`, `per_page` |
-| GET | `/platform-admin/organisations` | `platform.organisations.view` | Paginated organisation directory; supports `q`, `status`, `page`, `per_page` |
-| GET | `/platform-admin/roles` | `platform.roles.manage` | Platform-scoped role catalogue and active assignment counts |
-| GET | `/platform-admin/roles/assignments?user_id={id}` | `platform.roles.manage` | Role assignment history for one platform user |
-| POST | `/platform-admin/roles/assign` | `platform.roles.manage` | Assign a platform-scoped role |
-| POST | `/platform-admin/roles/revoke` | `platform.roles.manage` | Revoke a platform-scoped role |
-| GET | `/platform-admin/audit` | `platform.audit.view` | Paginated audit-event search by event prefix and subject type |
+| GET | `/support/cases` | `support.cases.view` | Paginated queue; optional status and text query |
+| GET | `/support/cases/{id}` | `support.cases.view` | One service request and assignment history |
+| POST | `/support/cases/{id}/assign` | `support.cases.manage` | Assign to an active, MFA-enrolled support agent |
+| POST | `/support/cases/{id}/status` | `support.cases.manage` | Apply an allowed lifecycle transition |
 
-The JSON API caps page sizes (100 maximum; audit defaults to 50). Account responses exclude password hashes, reset/verification tokens, session tokens, MFA secrets and recovery codes. Audit responses omit raw metadata and IP hashes. No endpoint returns credential material.
+Every API operation independently checks the exact current MFA-verified session and the required support permission. Route filters provide an additional authentication, MFA and resource-permission gate. Mutations require CSRF.
 
-## Mutation controls
+The queue returns only case reference, organisation display name, requester name/email, service type, status and creation time. The detail endpoint returns the service-request description because it is the submitted support request; it does not fetch assessment answers, evidence, assessment results, documents, payment information or unrelated tenant records.
 
-- Only an active platform administrator with the exact current MFA-verified session can assign or revoke roles.
-- The recipient must be an active account with MFA enrolled.
-- Self-grant is denied; only platform-scoped roles are accepted.
-- The final active platform administrator cannot be revoked.
-- A successful role change increments the recipient's session version and revokes existing sessions.
-- Role assignment and revocation append audit events in the same transaction.
-- Errors returned to clients are generic; details are logged server-side.
+Assignments are retained as history. An assignee must have an active platform `support_agent` role, active account and MFA enrolment. Reassignment closes the prior assignment record before creating a new one. Status changes follow a controlled lifecycle:
+
+- `new → open`
+- `open → pending_customer | resolved`
+- `pending_customer → open | resolved`
+- `resolved → open | closed`
+- `closed` is terminal in this increment.
+
+Assignment and status mutations write structured audit events in the same database transaction. No free-text internal notes, customer messaging, account impersonation, password resets, tenant-content browsing or support console are included.
 
 ## Audit handling
 
-The administration API exposes audit events read-only. This application increment does not add audit update/delete operations or an audit-edit UI. Existing role governance writes audit events transactionally with role changes.
+Audit events are application-level append-only records, not cryptographically immutable storage. Production release still requires restricted database privileges and protected off-host retention/backup.
 
-This is application-level append-only behaviour, not a claim of tamper-proof storage. Production hardening must restrict database credentials and audit-table privileges, and should add protected off-host retention/backup or a separately controlled immutable archive. Do not represent the current MySQL table as cryptographically immutable.
+## Release boundary
 
-## Deliberate exclusions
-
-- No public administrator bootstrap or support-agent console.
-- No account suspension/deletion, organisation suspension, billing changes, product activation or support case actions.
-- No arbitrary cross-tenant record inspection or customer-content browsing.
-- No production migration, deployment, administrator assignment or customer-data changes.
-
-These actions need separate lifecycle rules, approval requirements, audit semantics and tenant privacy review before implementation.
+This change adds one database migration and backend routes only. It does not deploy to production or run a production migration. A separate support-agent browser console can be developed after this backend is reviewed and verified.
