@@ -1,0 +1,1 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>McCarney account</title><body><main><p><?= esc($message ?? '') ?></p><p><a href="<?= site_url('login') ?>">Sign in</a> · <a href="<?= site_url('/') ?>">Home</a></p></main></body></html>
