@@ -68,17 +68,15 @@ A successful CI build is necessary but is not sufficient. CI uses disposable ser
 
 ## 7. FTPS deployment transport
 
-The hosting administrator has confirmed that the FTP service presents the server's own TLS certificate. For the cleanest certificate validation:
+The hosting administrator has confirmed that the FTP service presents the server's own TLS certificate. The FTP host specified for this project is **`mc-carney.com`**.
 
 - Use **Explicit FTP over TLS (FTPS)** on port 21.
-- Use the exact server hostname covered by the FTP service certificate, as supplied by the administrator, as the FTP client host and the `FTP_SERVER` deployment secret.
-- The example `server.ourhost.com` must be replaced with the administrator's actual server FQDN; do not assume it is literal.
-- The existing `ftp.mc-carney.com` hostname may encrypt the connection but can produce a hostname mismatch warning if the certificate is issued to the server hostname.
-- Keep certificate peer and hostname verification enabled. Do not disable validation or routinely accept a mismatch warning.
+- Use `mc-carney.com` as the FTP client host and the `FTP_SERVER` deployment secret, as specified for this project.
+- Keep certificate peer and hostname verification enabled. Before enabling automated uploads, verify that the FTP service certificate is valid for `mc-carney.com`. If it is not, ask the administrator for the certificate-matching server hostname rather than disabling validation or accepting a mismatch.
 - Use the restricted deployment account, strong unique credentials and passive mode. Keep credentials in protected GitHub environment secrets or the hosting secret store.
 - Upload only to the restricted staging location after explicit approval. FTPS upload is not production deployment.
 
-The current workflow already requests explicit FTPS and leaves certificate verification enabled by default. Configure `FTP_SERVER` with the confirmed certificate-matching hostname only after the administrator provides it.
+The current workflow already requests explicit FTPS and leaves certificate verification enabled by default. The staging upload remains opt-in; changing the documented hostname does not itself configure GitHub secrets or trigger an upload.
 
 ## Release evidence
 
