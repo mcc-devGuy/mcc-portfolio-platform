@@ -9,6 +9,7 @@ use App\Libraries\Platform\PlatformPrivilegedAccessService;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 use RuntimeException;
+use Config\Filters as FiltersConfig;
 use Throwable;
 
 /** Exercises privileged role policy against disposable CI MySQL records. */
@@ -33,6 +34,13 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
         $service = new PlatformPrivilegedAccessService($db);
 
         try {
+            $filterConfig = config(FiltersConfig::class);
+            $protected = $filterConfig->filters['platformPrivilegedMfa']['before'] ?? [];
+            if (($filterConfig->aliases['platformPrivilegedMfa'] ?? null) !== \\App\\Filters\\PlatformPrivilegedMfaFilter::class
+                || ! in_array('platform-admin/*', $protected, true)
+                || ! in_array('support/*', $protected, true)) {
+                throw new RuntimeException('Future platform-admin and support routes are not registered with the MFA assurance filter.');
+            }
             foreach (['admin', 'recipient'] as $label) {
                 $email = $label . '-' . $suffix . '@example.test';
                 $db->table('platform_users')->insert([
