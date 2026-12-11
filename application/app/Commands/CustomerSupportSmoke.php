@@ -27,6 +27,7 @@ final class CustomerSupportSmoke extends BaseCommand
         $userIds = [];
         $orgIds = [];
         $requestIds = [];
+        $messageIds = [];
         $service = new CustomerSupportService($db);
 
         try {
@@ -77,6 +78,27 @@ final class CustomerSupportSmoke extends BaseCommand
                 throw new RuntimeException('The customer could not retrieve their own request detail.');
             }
 
+
+            $messageId = $service->addMyMessage($userIds['owner'], $id, 'A customer-visible follow-up ' . $suffix, '127.0.0.1');
+            $messageIds[] = $messageId;
+            $messages = $service->listMyMessages($userIds['owner'], $id);
+            if (count($messages) !== 1 || (int) $messages[0]['id'] !== $messageId
+                || $messages[0]['author_type'] !== 'customer'
+                || ! str_contains((string) $messages[0]['body'], $suffix)) {
+                throw new RuntimeException('The customer conversation did not return the owner’s public message.');
+            }
+            if ($service->getMyRequest($userIds['owner'], $id)['request_status'] !== 'open') {
+                throw new RuntimeException('A customer reply did not reopen the pending-customer case to open.');
+            }
+            try {
+                $service->listMyMessages($userIds['other'], $id);
+                throw new RuntimeException('A different customer could read another customer’s conversation.');
+            } catch (RuntimeException $e) {
+                if ($e->getMessage() !== 'Support request not found.') {
+                    throw $e;
+                }
+            }
+
             if ($service->listMyRequests($userIds['other']) !== []) {
                 throw new RuntimeException('A different customer could see another customer’s support request.');
             }
@@ -103,13 +125,14 @@ final class CustomerSupportSmoke extends BaseCommand
                 // Unsupported request types are rejected.
             }
 
-            CLI::write('Customer support smoke test passed: own-request listing/detail, cross-customer denial, membership enforcement and input validation.', 'green');
+            CLI::write('Customer support smoke test passed: own-request listing/detail, public message creation and ownership, cross-customer denial, membership enforcement and input validation.', 'green');
         } catch (Throwable $e) {
             CLI::error($e->getMessage());
             throw $e;
         } finally {
             if ($requestIds !== []) {
                 $db->table('audit_events')->where('subject_type', 'service_request')->whereIn('subject_id', array_map('strval', $requestIds))->delete();
+                $db->table('support_case_messages')->whereIn('service_request_id', $requestIds)->delete();
                 $db->table('service_requests')->whereIn('id', $requestIds)->delete();
             }
             foreach ($orgIds as $orgId) {
