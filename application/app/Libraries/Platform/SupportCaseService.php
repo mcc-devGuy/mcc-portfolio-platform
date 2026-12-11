@@ -122,7 +122,7 @@ final class SupportCaseService
         $body = trim($body);
         $length = mb_strlen($body, 'UTF-8');
         if ($length < 1 || $length > 4000) {
-            throw new \\InvalidArgumentException('Internal notes must contain between 1 and 4000 characters.');
+            throw new \InvalidArgumentException('Internal notes must contain between 1 and 4000 characters.');
         }
         $this->db->transBegin();
         try {
