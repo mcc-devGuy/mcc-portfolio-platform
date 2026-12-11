@@ -35,7 +35,8 @@ final class CustomerSupport extends BaseController
             'requests' => $this->service()->listMyRequests($userId),
             'selectedRequest' => null,
             'error' => null,
-            'createdReference' => null,
+            'createdReference' => filter_var($this->request->getGet('created'), FILTER_VALIDATE_INT) ?: null,
+            'locale' => service('request')->getLocale(),
         ];
 
         $requestId = filter_var($this->request->getGet('request'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -73,6 +74,7 @@ final class CustomerSupport extends BaseController
                 'selectedRequest' => null,
                 'error' => 'Please check the request type and description. The description must contain between 10 and 5,000 characters.',
                 'createdReference' => null,
+                'locale' => service('request')->getLocale(),
             ];
             return view('customer/support', $data);
         } catch (PlatformAccessDenied) {
