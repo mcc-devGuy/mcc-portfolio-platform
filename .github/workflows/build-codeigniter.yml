@@ -11,6 +11,7 @@ on:
       - feature/platform-role-specific-authorisation
       - feature/platform-admin-backend-foundation
       - feature/platform-admin-console
+      - feature/support-case-management-backend
   pull_request:
     branches:
       - main
@@ -40,7 +41,7 @@ jobs:
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=10
@@ -114,7 +115,7 @@ jobs:
           database.default.port = 3306
           EOF
           php spark migrate
-          php -r '$db = new mysqli("127.0.0.1", "ci", "ci", "mcc_platform_test"); $count = (int) $db->query("SELECT COUNT(*) FROM migrations WHERE version IN (20261211000100, 20261211000200, 20261211000300, 20261211000400, 20261211000500, 20261211000600, 20261211000700, 20261211000800, 20261211000900, 20261211001000)")->fetch_row()[0]; if ($count !== 10) { fwrite(STDERR, "Expected 10 completed migrations, got {$count}\\n"); exit(1); } echo "All ten migrations applied to MySQL.\\n";'
+          php -r '$db = new mysqli("127.0.0.1", "ci", "ci", "mcc_platform_test"); $count = (int) $db->query("SELECT COUNT(*) FROM migrations WHERE version IN (20261211000100, 20261211000200, 20261211000300, 20261211000400, 20261211000500, 20261211000600, 20261211000700, 20261211000800, 20261211000900, 20261211001000, 20261211001100)")->fetch_row()[0]; if ($count !== 11) { fwrite(STDERR, "Expected 11 completed migrations, got {$count}\\n"); exit(1); } echo "All eleven migrations applied to MySQL.\\n";'
           php spark db:seed PlatformReferenceSeeder
           php spark migrate:status
           php app/Tests/Database/TenantIsolationSmoke.php
@@ -123,7 +124,6 @@ jobs:
           php spark platform:workspace-smoke
           php spark platform:federated-identity-smoke
           php spark platform:oidc-smoke
-
           php spark platform:external-signin-smoke
           php spark platform:session-smoke
           php spark platform:security-config-smoke
@@ -131,6 +131,8 @@ jobs:
           php spark platform:mfa-smoke
           php spark platform:privileged-access-smoke
           php spark platform:admin-console-smoke
+          php spark platform:support-case-smoke
+
       - name: Record build information
         working-directory: /tmp/mcc-app
         run: |
@@ -153,7 +155,6 @@ jobs:
             /tmp/mcc-portfolio-ci4-build.zip
             /tmp/mcc-portfolio-ci4-build.zip.sha256
           retention-days: 14
-
 
   deploy_staging:
     name: Upload verified package to restricted FTPS staging
@@ -191,7 +192,6 @@ jobs:
           test -s "$PACKAGE"
           test -s "$CHECKSUM"
 
-          # Keep credentials out of the curl command line and remove them on exit.
           NETRC="$HOME/.netrc"
           trap 'rm -f "$NETRC"' EXIT
           printf 'machine %s login %s password %s\n' "$FTP_SERVER" "$FTP_USERNAME" "$FTP_PASSWORD" > "$NETRC"
