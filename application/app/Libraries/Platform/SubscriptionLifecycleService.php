@@ -44,11 +44,19 @@ final class SubscriptionLifecycleService
             $periodStart, $periodEnd, $eventKey
         ): array {
             $subscription = $this->lockSubscription($organisationId, $subscriptionId);
+            $periodStartValue = $periodStart->format('Y-m-d H:i:s');
+            $payload = [
+                'payment_transaction_id' => $paymentTransactionId,
+                'period_start' => $periodStartValue,
+                'period_end' => $periodEnd->format('Y-m-d H:i:s'),
+            ];
+            if ($this->isDuplicateEvent($organisationId, $subscriptionId, 'period_paid', $eventKey, $payload)) {
+                return ['applied' => false, 'period_id' => 0, 'granted' => 0];
+            }
             if (! in_array($subscription['status'], ['pending', 'active', 'past_due'], true)
                 || (bool) $subscription['cancel_at_period_end']) {
                 throw new DomainException('This subscription cannot receive another billing period.');
             }
-            $periodStartValue = $periodStart->format('Y-m-d H:i:s');
             if ($subscription['current_period_end'] !== null
                 && $periodStartValue < $subscription['current_period_end']) {
                 throw new DomainException('A new paid period cannot overlap the current subscription period.');
@@ -73,11 +81,6 @@ final class SubscriptionLifecycleService
                 throw new DomainException('A subscription without product items cannot be activated.');
             }
 
-            $payload = [
-                'payment_transaction_id' => $paymentTransactionId,
-                'period_start' => $periodStartValue,
-                'period_end' => $periodEnd->format('Y-m-d H:i:s'),
-            ];
             if (! $this->appendEvent($organisationId, $subscriptionId, 'period_paid', $eventKey, $payload)) {
                 return ['applied' => false, 'period_id' => 0, 'granted' => 0];
             }
@@ -264,6 +267,32 @@ final class SubscriptionLifecycleService
                AND status = 'active'",
             array_merge([$at, $at, $organisationId], $ids),
         );
+    }
+
+    private function isDuplicateEvent(
+        int $organisationId,
+        int $subscriptionId,
+        string $type,
+        string $eventKey,
+        array $payload,
+    ): bool {
+        $existing = $this->db->table('subscription_lifecycle_events')
+            ->select('subscription_id, event_type, payload_json')
+            ->where('organisation_id', $organisationId)
+            ->where('event_key', $eventKey)
+            ->get()->getRowArray();
+        if ($existing === null) {
+            return false;
+        }
+
+        $existingPayload = json_decode((string) $existing['payload_json'], true);
+        if ((int) $existing['subscription_id'] !== $subscriptionId
+            || $existing['event_type'] !== $type
+            || $existingPayload !== $payload) {
+            throw new DomainException('The lifecycle event key has already been used for a different event.');
+        }
+
+        return true;
     }
 
     private function appendEvent(
