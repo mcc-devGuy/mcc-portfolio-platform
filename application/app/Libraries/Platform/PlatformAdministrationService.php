@@ -105,7 +105,6 @@ final class PlatformAdministrationService
         return $this->db->table('platform_user_roles pur')
             ->select('pur.id AS assignment_id, pur.role_id, r.role_key, r.name AS role_name, pur.assigned_at, pur.revoked_at, a.display_name AS assigned_by_name')
             ->join('access_roles r', 'r.id = pur.role_id')
-            ->join('platform_users target', 'target.id = pur.user_id')
             ->join('platform_users a', 'a.id = pur.assigned_by_user_id', 'left')
             ->where('pur.user_id', $userId)
             ->where('r.scope_type', 'platform')
