@@ -4,6 +4,7 @@
 <body>
 <main>
 <h1>Active sessions</h1>
+<p><a href="<?= site_url('account/mfa') ?>">Manage multi-factor authentication</a></p>
 <p>Review where your McCarney account is signed in. You can end an individual session or sign out other devices.</p>
 <?php if (! empty($status)): ?>
 <p role="status"><?= esc(match ($status) {
