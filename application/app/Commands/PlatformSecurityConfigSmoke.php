@@ -30,7 +30,7 @@ final class PlatformSecurityConfigSmoke extends BaseCommand
             'Root cookie path' => $cookie->path === '/',
             'SameSite=Lax' => strtolower($cookie->samesite) === 'lax',
             'HttpOnly default' => $cookie->httponly === true,
-            'Dedicated platform session cookie' => $session->cookieName === 'mcc_session',
+            'Dedicated platform session cookie' => $session->cookieName === '__Host-mcc_session',
             'Session-based CSRF protection' => $security->csrfProtection === 'session',
             'Writable session storage path configured' => $session->savePath !== '',
         ];
