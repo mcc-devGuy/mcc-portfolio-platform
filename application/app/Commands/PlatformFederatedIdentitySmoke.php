@@ -103,6 +103,20 @@ final class PlatformFederatedIdentitySmoke extends BaseCommand
                 throw new RuntimeException('An identity could not be unlinked when another sign-in method remained.');
             }
 
+            $entraChallenge = $identities->createLinkChallenge($users['other'], 'microsoft');
+            if (! $identities->completeLink(
+                $users['other'], 'microsoft', 'entra-sub-' . $suffix,
+                'unverified-' . $suffix . '@example.test', false,
+                $entraChallenge['state'], $entraChallenge['nonce'],
+            )) {
+                throw new RuntimeException('An identity without a verified provider email could not be linked.');
+            }
+            $entraLinked = $identities->listLinkedIdentities($users['other']);
+            $entra = array_values(array_filter($entraLinked, static fn (array $identity): bool => $identity['provider'] === 'microsoft'));
+            if (count($entra) !== 1 || $entra[0]['email_at_provider'] !== null) {
+                throw new RuntimeException('An unverified provider email was stored as trusted metadata.');
+            }
+
             if (! $identities->unlinkIdentity($users['local'], 'google')) {
                 throw new RuntimeException('A linked identity could not be unlinked when a local password remained.');
             }

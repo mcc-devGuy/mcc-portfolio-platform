@@ -17,4 +17,9 @@ $routes->match(['get', 'post'], 'workspace/business', 'Workspace::business', ['f
 $routes->match(['get', 'post'], 'workspace/invite', 'Workspace::invite', ['filter' => 'csrf']);
 $routes->match(['get', 'post'], 'workspace/invitation/accept', 'Workspace::acceptInvitation', ['filter' => 'csrf']);
 
+$routes->get('account/identities', 'AccountIdentities::index');
+$routes->post('account/identities/(:segment)/connect', 'AccountIdentities::connect/$1', ['filter' => 'csrf']);
+$routes->get('account/identities/(:segment)/callback', 'AccountIdentities::callback/$1');
+$routes->post('account/identities/(:segment)/unlink', 'AccountIdentities::unlink/$1', ['filter' => 'csrf']);
+
 $routes->get('(:segment)', 'Home::index/$1');
