@@ -68,8 +68,8 @@ final class SupportCaseService
         }
 
         $case['assignments'] = $this->db->table('support_case_assignments a')
-            ->select('a.id, a.assigned_to_user_id, assigned.display_name AS assigned_to_name, a.assigned_by_user_id, a.assigned_at, a.unassigned_at')
-            ->join('platform_users assigned', 'assigned.id = a.assigned_to_user_id')
+            ->select('a.id, a.assigned_to_user_id, assignee.display_name AS assigned_to_name, a.assigned_by_user_id, a.assigned_at, a.unassigned_at')
+            ->join('platform_users assignee', 'assignee.id = a.assigned_to_user_id')
             ->where('a.service_request_id', $caseId)
             ->where('a.organisation_id', (int) $case['organisation_id'])
             ->orderBy('a.assigned_at', 'DESC')->get()->getResultArray();
