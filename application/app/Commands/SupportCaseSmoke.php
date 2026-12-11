@@ -101,6 +101,11 @@ final class SupportCaseSmoke extends BaseCommand
                 || array_key_exists('description', $page['items'][0])) {
                 throw new RuntimeException('The support queue returned unexpected fields or omitted the test case.');
             }
+            $eligibleAgents = $service->listSupportAgents($ids['agent'], $token);
+            if (count($eligibleAgents) !== 1 || (int) $eligibleAgents[0]['id'] !== $ids['agent']) {
+                throw new RuntimeException('The support agent directory returned an ineligible account or omitted the enrolled support agent.');
+            }
+
             $detail = $service->getCase($ids['agent'], $token, $caseId);
             if (! str_contains((string) $detail['description'], $suffix)) {
                 throw new RuntimeException('The support case detail did not return the service-request description.');

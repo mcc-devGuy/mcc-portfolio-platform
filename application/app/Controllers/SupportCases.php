@@ -32,6 +32,22 @@ final class SupportCases extends BaseController
         return new SupportCaseService(db_connect());
     }
 
+    public function agents(): ResponseInterface
+    {
+        [$actorId, $token] = $this->actor();
+        if ($actorId === null || $token === null) {
+            return $this->json(['error' => 'forbidden'], 403);
+        }
+        try {
+            return $this->json(['items' => $this->service()->listSupportAgents($actorId, $token)]);
+        } catch (PlatformAccessDenied) {
+            return $this->json(['error' => 'forbidden'], 403);
+        } catch (Throwable $e) {
+            log_message('error', 'Support agent directory failed: {message}', ['message' => $e->getMessage()]);
+            return $this->json(['error' => 'internal_error'], 500);
+        }
+    }
+
     public function index(): ResponseInterface
     {
         [$actorId, $token] = $this->actor();

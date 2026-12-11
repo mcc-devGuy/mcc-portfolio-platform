@@ -28,6 +28,8 @@ final class PlatformRoleAuthorizationFilter implements FilterInterface
             'settings' => 'platform.settings.manage',
         ],
         'support' => [
+            'console' => 'support.cases.view',
+            'agents' => 'support.cases.manage',
             'cases' => 'support.cases.view',
             'accounts' => 'support.accounts.assist',
             'audit' => 'support.audit.view',
