@@ -12,6 +12,10 @@
     const pageLabel = document.getElementById('support-page-label');
     const pagination = document.getElementById('support-pagination');
     const assignee = document.getElementById('support-assignee');
+    const notesList = document.getElementById('support-notes-list');
+    const noteForm = document.getElementById('support-note-form');
+    const noteBody = document.getElementById('support-note-body');
+    const noteCount = document.getElementById('support-note-count');
     let language = 'en';
     let page = 1;
     let pages = 1;
@@ -35,7 +39,11 @@
             error:'The request could not be completed. Refresh and try again.',confirmAssign:'Assign this case to the selected support agent?',
             transition:'Change status to',noAgents:'No eligible support agents are available.',page:'Page',of:'of',
             statusNew:'Move to open',statusOpen:'Request customer response',statusResolved:'Resolve case',statusClosed:'Close case',
-            statusReopen:'Reopen case',customerPending:'Pending customer',notAvailable:'Not available'
+            statusReopen:'Reopen case',customerPending:'Pending customer',notAvailable:'Not available',
+            internalNotes:'Internal notes',internalNotesHint:'Visible only to authorised support staff. Notes cannot be edited or deleted.',
+            internalOnly:'INTERNAL ONLY',notesLoading:'Loading internal notes…',noNotes:'No internal notes yet.',
+            addInternalNote:'Add an internal note',notePlaceholder:'Record an internal handover or support observation.',
+            saveNote:'Add note',noteSuccess:'Internal note added.',noteError:'The note could not be saved. Refresh and try again.'
         },
         de: {
             back:'Zur Plattform',signOut:'Abmelden',eyebrow:'MCCARNEY · SERVICE OPERATIONS',title:'Support-Arbeitsbereich',
@@ -53,7 +61,11 @@
             error:'Die Anfrage konnte nicht abgeschlossen werden. Bitte aktualisieren Sie die Seite.',confirmAssign:'Diese Anfrage dem ausgewählten Support-Mitarbeiter zuweisen?',
             transition:'Status ändern zu',noAgents:'Keine berechtigten Support-Mitarbeiter verfügbar.',page:'Seite',of:'von',
             statusNew:'Auf offen setzen',statusOpen:'Kundenantwort anfordern',statusResolved:'Anfrage lösen',statusClosed:'Anfrage schließen',
-            statusReopen:'Anfrage wieder öffnen',customerPending:'Warten auf Kunden',notAvailable:'Nicht verfügbar'
+            statusReopen:'Anfrage wieder öffnen',customerPending:'Warten auf Kunden',notAvailable:'Nicht verfügbar',
+            internalNotes:'Interne Notizen',internalNotesHint:'Nur für berechtigte Support-Mitarbeiter sichtbar. Notizen können nicht bearbeitet oder gelöscht werden.',
+            internalOnly:'NUR INTERN',notesLoading:'Interne Notizen werden geladen…',noNotes:'Noch keine internen Notizen.',
+            addInternalNote:'Interne Notiz hinzufügen',notePlaceholder:'Interne Übergabe oder Support-Beobachtung dokumentieren.',
+            saveNote:'Notiz hinzufügen',noteSuccess:'Interne Notiz hinzugefügt.',noteError:'Die Notiz konnte nicht gespeichert werden. Bitte erneut versuchen.'
         }
     };
     const t = key => words[language][key] || key;
@@ -136,8 +148,10 @@
             if (!(data.items || []).length) assignee.appendChild(new Option(t('noAgents'),''));
             agentsLoaded = true;
             document.querySelector('.support-assign').hidden = false;
+            noteForm.hidden = false;
         } catch (error) {
             document.querySelector('.support-assign').hidden = true;
+            noteForm.hidden = true;
             if (error.message !== 'forbidden') throw error;
         }
     };
@@ -158,6 +172,48 @@
         });
         table.append(head,body); target.replaceChildren(table);
     };
+    const loadNotes = async caseId => {
+        notesList.replaceChildren(node('p',t('notesLoading'),'support-hint'));
+        try {
+            const data = await request('/cases/'+caseId+'/notes');
+            const items = data.items || [];
+            if (!items.length) {
+                notesList.replaceChildren(node('p',t('noNotes'),'support-hint'));
+                return;
+            }
+            const timeline = node('ol',undefined,'support-note-timeline');
+            items.forEach(item => {
+                const entry = node('li',undefined,'support-note-entry');
+                const meta = node('div',undefined,'support-note-meta');
+                meta.append(node('strong',item.author_name || t('notAvailable')),node('time',item.created_at || ''));
+                entry.append(meta,node('p',item.body,'support-note-body'));
+                timeline.appendChild(entry);
+            });
+            notesList.replaceChildren(timeline);
+        } catch (error) {
+            notesList.replaceChildren(node('p',error.message === 'forbidden' ? t('forbidden') : t('error'),'support-hint'));
+        }
+    };
+    noteBody.addEventListener('input',() => {
+        noteCount.textContent = noteBody.value.length+' / 4000';
+    });
+    noteForm.addEventListener('submit',async event => {
+        event.preventDefault();
+        if (!currentCase || !noteBody.value.trim()) return;
+        const submit = noteForm.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+            await mutate('/cases/'+currentCase.id+'/notes',{body:noteBody.value});
+            noteBody.value = '';
+            noteCount.textContent = '0 / 4000';
+            showMessage(t('noteSuccess'));
+            await loadNotes(currentCase.id);
+        } catch (error) {
+            showMessage(error.message === 'forbidden' ? t('forbidden') : t('noteError'),'error');
+        } finally {
+            submit.disabled = false;
+        }
+    });
     const availableTransitions = {
         new:['open'], open:['pending_customer','resolved'],
         pending_customer:['open','resolved'], resolved:['open','closed'], closed:[]
@@ -198,6 +254,7 @@
             });
             renderHistory(item.assignments || []);
             renderActions(item.request_status);
+            await loadNotes(item.id);
             await loadAgents();
         } catch (error) {
             detail.hidden = true;
@@ -222,6 +279,7 @@
         language=event.target.value;
         document.querySelectorAll('[data-i18n]').forEach(item => {const key=item.dataset.i18n;if(words[language][key])item.textContent=words[language][key];});
         agentsLoaded=false;
+        noteBody.placeholder = t('notePlaceholder');
         if(currentCase) openCase(currentCase.id);
         loadQueue();
     });
