@@ -173,13 +173,13 @@ final class SupportCaseService
         $body = trim($body);
         $length = mb_strlen($body, 'UTF-8');
         if ($length < 1 || $length > 4000) {
-            throw new \\InvalidArgumentException('Replies must contain between 1 and 4,000 characters.');
+            throw new \InvalidArgumentException('Replies must contain between 1 and 4,000 characters.');
         }
         $this->db->transBegin();
         try {
             $case = $this->lockCase($caseId);
             if ($case['request_status'] === 'closed') {
-                throw new \\InvalidArgumentException('Closed support cases cannot receive replies.');
+                throw new \InvalidArgumentException('Closed support cases cannot receive replies.');
             }
             $now = date('Y-m-d H:i:s');
             $this->db->table('support_case_messages')->insert([
