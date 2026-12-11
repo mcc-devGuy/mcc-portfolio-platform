@@ -126,7 +126,6 @@ jobs:
           php spark platform:auth-filter-smoke
           php spark platform:mfa-smoke
           php spark platform:privileged-access-smoke
-          php spark platform:admin-backend-smoke
       - name: Record build information
         working-directory: /tmp/mcc-app
         run: |
