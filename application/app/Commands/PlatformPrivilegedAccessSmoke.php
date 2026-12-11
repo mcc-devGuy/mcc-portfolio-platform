@@ -6,6 +6,7 @@ namespace App\Commands;
 
 use App\Libraries\Platform\PlatformAccessDenied;
 use App\Libraries\Platform\PlatformPrivilegedAccessService;
+use App\Filters\PlatformPrivilegedMfaFilter;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 use RuntimeException;
@@ -36,7 +37,7 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
         try {
             $filterConfig = config(FiltersConfig::class);
             $protected = $filterConfig->filters['platformPrivilegedMfa']['before'] ?? [];
-            if (($filterConfig->aliases['platformPrivilegedMfa'] ?? null) !== \\App\\Filters\\PlatformPrivilegedMfaFilter::class
+            if (($filterConfig->aliases['platformPrivilegedMfa'] ?? null) !== PlatformPrivilegedMfaFilter::class
                 || ! in_array('platform-admin/*', $protected, true)
                 || ! in_array('support/*', $protected, true)) {
                 throw new RuntimeException('Future platform-admin and support routes are not registered with the MFA assurance filter.');
