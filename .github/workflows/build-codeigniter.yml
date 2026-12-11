@@ -12,6 +12,7 @@ on:
       - feature/platform-admin-backend-foundation
       - feature/platform-admin-console
       - feature/support-case-management-backend
+      - feature/support-agent-console
   pull_request:
     branches:
       - main
@@ -85,7 +86,9 @@ jobs:
           php -l spark
 
       - name: Verify browser JavaScript syntax
-        run: node --check application/public/assets/js/platform-admin.js
+        run: |
+          node --check application/public/assets/js/platform-admin.js
+          node --check application/public/assets/js/support-console.js
 
       - name: Verify CodeIgniter boot and routes
         working-directory: /tmp/mcc-app
@@ -132,6 +135,7 @@ jobs:
           php spark platform:privileged-access-smoke
           php spark platform:admin-console-smoke
           php spark platform:support-case-smoke
+          php spark platform:support-console-smoke
 
       - name: Record build information
         working-directory: /tmp/mcc-app
