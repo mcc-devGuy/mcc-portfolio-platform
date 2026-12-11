@@ -28,6 +28,8 @@ final class CreateBillingReliabilityLedgers extends Migration
                 signature_verified_at DATETIME NOT NULL,
                 received_at DATETIME NOT NULL,
                 processed_at DATETIME NULL,
+                claimed_at DATETIME NULL,
+                lease_expires_at DATETIME NULL,
                 status VARCHAR(24) NOT NULL DEFAULT \'pending\',
                 attempt_count SMALLINT UNSIGNED NOT NULL DEFAULT 0,
                 last_error VARCHAR(500) NULL,
