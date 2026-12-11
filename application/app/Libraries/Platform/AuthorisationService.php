@@ -233,17 +233,15 @@ final class AuthorisationService
             return false;
         }
 
-        return $this->db->table('platform_user_sessions s')
-            ->join('platform_users u', 'u.id = s.user_id')
-            ->where('s.user_id', $userId)
-            ->where('s.session_token_hash', hash('sha256', $sessionToken))
-            ->where('s.mfa_verified', 1)
-            ->where('s.revoked_at', null)
-            ->where('s.expires_at >', date('Y-m-d H:i:s'))
-            ->where('s.session_version = u.session_version', null, false)
-            ->where('u.account_status', 'active')
-            ->where('u.deleted_at', null)
-            ->countAllResults() === 1;
+        return $this->db->query(
+            'SELECT s.id FROM platform_user_sessions s
+             INNER JOIN platform_users u ON u.id = s.user_id
+             WHERE s.user_id = ? AND s.session_token_hash = ?
+               AND s.mfa_verified = 1 AND s.revoked_at IS NULL
+               AND s.expires_at > ? AND s.session_version = u.session_version
+               AND u.account_status = ? AND u.deleted_at IS NULL',
+            [$userId, hash('sha256', $sessionToken), date('Y-m-d H:i:s'), 'active'],
+        )->getRowArray() !== null;
     }
 
     public function assertClientAccess(
