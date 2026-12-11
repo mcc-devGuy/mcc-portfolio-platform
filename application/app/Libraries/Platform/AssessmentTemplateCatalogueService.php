@@ -186,7 +186,9 @@ final class AssessmentTemplateCatalogueService
     {
         if ($this->db->transStatus() === false) {
             $this->db->transRollback();
-            throw new RuntimeException('Assessment template catalogue transaction failed.');
+            $error = $this->db->error();
+            $detail = is_array($error) ? trim((string) ($error['message'] ?? '')) : '';
+            throw new RuntimeException('Assessment template catalogue transaction failed.' . ($detail !== '' ? ' Database: ' . $detail : ''));
         }
         $this->db->transCommit();
     }
