@@ -14,7 +14,7 @@ final class Session extends BaseConfig
     public string $driver = FileHandler::class;
 
     // Keep the cookie host-only; do not share authentication cookies with sibling hosts.
-    public string $cookieName = 'mcc_session';
+    public string $cookieName = '__Host-mcc_session';
     public int $expiration = 7200;
     public string $savePath = WRITEPATH . 'session';
     public bool $matchIP = false;
