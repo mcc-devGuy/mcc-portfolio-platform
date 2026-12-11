@@ -47,6 +47,12 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
                 || ! in_array('support/*', $roleProtected, true)) {
                 throw new RuntimeException('Future platform-admin and support routes are not registered with the MFA assurance filter.');
             }
+            if (PlatformRoleAuthorizationFilter::resolvePermission('/platform-admin/roles', 'GET') !== 'platform.roles.manage'
+                || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases', 'GET') !== 'support.cases.view'
+                || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/42', 'POST') !== 'support.cases.manage'
+                || PlatformRoleAuthorizationFilter::resolvePermission('/support/unknown', 'GET') !== null) {
+                throw new RuntimeException('Privileged route permission mapping is not specific or default-deny.');
+            }
             foreach (['admin', 'recipient'] as $label) {
                 $email = $label . '-' . $suffix . '@example.test';
                 $db->table('platform_users')->insert([
