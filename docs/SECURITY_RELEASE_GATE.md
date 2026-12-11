@@ -15,7 +15,11 @@ A successful CI build is necessary but is not sufficient. CI uses disposable ser
 - [ ] Validate Origin/Referer where appropriate for sensitive browser state changes; SameSite alone is not the CSRF control.
 - [ ] Review security headers, including Content-Security-Policy, frame restrictions, X-Content-Type-Options, Referrer-Policy and cache controls for authenticated responses.
 - [ ] Verify login session ID regeneration, logout, idle expiry, absolute expiry, password-reset revocation and individual/other/all-session revocation.
-- [ ] Verify every authenticated route enforces an active platform session. New controllers must use the shared authentication/authorisation services; do not rely on UI hiding.
+- [ ] Verify every authenticated route enforces an active platform session through the central `platformAuth` route filter and the shared authentication service. New protected routes must be added to the protected route inventory; do not rely on UI hiding.
+- [ ] Verify the public-route inventory is limited to the home/marketing route, registration, login, email verification, password recovery and the Google/Microsoft external sign-in start/callback endpoints. Account identity-link callbacks remain authenticated.
+- [ ] Verify security headers on actual HTTPS staging responses, including the CSP report-only policy, frame restrictions, MIME sniffing protection, referrer policy and authenticated-page no-store cache controls.
+- [ ] Review CSP violation reports/browser console on every page and provider flow before promoting the policy from report-only to enforced.
+- [ ] Confirm HTTPS redirect and HSTS only after cPanel/reverse-proxy HTTPS detection and every active hostname/certificate have been verified. Do not enable `includeSubDomains` or preload until all subdomains are covered.
 - [ ] Test account suspension, deletion and federated-identity unlink against existing sessions.
 
 ## 2. Identity and account protection
