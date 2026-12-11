@@ -128,11 +128,12 @@ final class BillingReliabilitySmoke extends BaseCommand
             if (! $event['created'] || $replay['created'] || $event['id'] !== $replay['id']) {
                 throw new RuntimeException('Provider event replay was not idempotent.');
             }
-            if (! $billing->claimEvent($event['id']) || $billing->claimEvent($event['id'])) {
+            $eventClaim = $billing->claimEvent($event['id']);
+            if ($eventClaim === null || $billing->claimEvent($event['id']) !== null) {
                 throw new RuntimeException('Provider event claiming was not exclusive.');
             }
-            $billing->markEventProcessed($event['id']);
-            $billing->markEventProcessed($event['id']);
+            $billing->markEventProcessed($event['id'], $eventClaim);
+            $billing->markEventProcessed($event['id'], $eventClaim);
             $eventState = $db->table('payment_provider_events')->where('id', $event['id'])->get()->getRowArray();
             if ($eventState['status'] !== 'processed') {
                 throw new RuntimeException('A verified provider event did not reach processed state.');
@@ -143,14 +144,16 @@ final class BillingReliabilitySmoke extends BaseCommand
                 null, null, hash('sha256', 'safe-failed-envelope'), $now,
             );
             $eventIds[] = $failedEvent['id'];
-            if (! $billing->claimEvent($failedEvent['id'])) {
+            $firstFailureClaim = $billing->claimEvent($failedEvent['id']);
+            if ($firstFailureClaim === null) {
                 throw new RuntimeException('A pending provider event could not be claimed.');
             }
-            $billing->markEventFailed($failedEvent['id'], 'Simulated transient handler failure');
-            if (! $billing->claimEvent($failedEvent['id'])) {
+            $billing->markEventFailed($failedEvent['id'], $firstFailureClaim, 'Simulated transient handler failure');
+            $retryClaim = $billing->claimEvent($failedEvent['id']);
+            if ($retryClaim === null) {
                 throw new RuntimeException('A failed provider event could not be reclaimed for retry.');
             }
-            $billing->markEventFailed($failedEvent['id'], 'Simulated retry failure');
+            $billing->markEventFailed($failedEvent['id'], $retryClaim, 'Simulated retry failure');
             $failedEventState = $db->table('payment_provider_events')->where('id', $failedEvent['id'])->get()->getRowArray();
             if ($failedEventState['status'] !== 'failed' || (int) $failedEventState['attempt_count'] !== 2) {
                 throw new RuntimeException('Provider event failure was not retained for operational recovery.');
