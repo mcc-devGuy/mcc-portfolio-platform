@@ -41,6 +41,9 @@ final class PlatformMfaSmoke extends BaseCommand
             if (! $auth->login($email, 'Correct-Horse-Battery-42!', '127.0.0.1')) {
                 throw new RuntimeException('Initial MFA test account login failed.');
             }
+            if ($auth->currentSessionHasMfa()) {
+                throw new RuntimeException('A password-only session was incorrectly marked MFA-verified.');
+            }
 
             $setup = $mfa->beginSetup($userId, $email);
             $setupCode = self::totp($setup['secret'], (int) floor(time() / 30));
@@ -57,7 +60,7 @@ final class PlatformMfaSmoke extends BaseCommand
                 throw new RuntimeException('An invalid TOTP challenge was accepted.');
             }
             $validCode = self::totp($setup['secret'], (int) floor(time() / 30));
-            if (! $mfa->completeLoginChallenge($validCode) || $auth->authenticatedUserId() !== $userId) {
+            if (! $mfa->completeLoginChallenge($validCode) || $auth->authenticatedUserId() !== $userId || ! $auth->currentSessionHasMfa()) {
                 throw new RuntimeException('A valid TOTP challenge did not establish the authenticated session.');
             }
 
