@@ -67,12 +67,18 @@ final class SupportCaseService
             throw new RuntimeException('Support case not found.');
         }
 
-        $case['assignments'] = $this->db->table('support_case_assignments a')
-            ->select('a.id, a.assigned_to_user_id, assignee.display_name AS assigned_to_name, a.assigned_by_user_id, a.assigned_at, a.unassigned_at')
-            ->join('platform_users assignee', 'assignee.id = a.assigned_to_user_id')
-            ->where('a.service_request_id', $caseId)
-            ->where('a.organisation_id', (int) $case['organisation_id'])
-            ->orderBy('a.assigned_at', 'DESC')->get()->getResultArray();
+        $assignmentQuery = $this->db->table('support_case_assignments sca')
+            ->select('sca.id, sca.assigned_to_user_id, pu.display_name AS assigned_to_name, sca.assigned_by_user_id, sca.assigned_at, sca.unassigned_at')
+            ->join('platform_users pu', 'pu.id = sca.assigned_to_user_id')
+            ->where('sca.service_request_id', $caseId)
+            ->where('sca.organisation_id', (int) $case['organisation_id'])
+            ->orderBy('sca.assigned_at', 'DESC')
+            ->get();
+        if ($assignmentQuery === false) {
+            $error = $this->db->error();
+            throw new RuntimeException('Support assignment history query failed: ' . ($error['message'] ?? 'unknown database error'));
+        }
+        $case['assignments'] = $assignmentQuery->getResultArray();
 
         return $case;
     }
