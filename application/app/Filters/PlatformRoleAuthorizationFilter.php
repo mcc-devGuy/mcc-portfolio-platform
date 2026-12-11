@@ -32,19 +32,28 @@ final class PlatformRoleAuthorizationFilter implements FilterInterface
         ],
     ];
 
-    public function before(RequestInterface $request, $arguments = null)
+    public static function resolvePermission(string $path, string $method): ?string
     {
         $segments = array_values(array_filter(
-            explode('/', trim($request->getUri()->getPath(), '/')),
+            explode('/', trim($path, '/')),
             static fn (string $segment): bool => $segment !== '',
         ));
         $area = $segments[0] ?? '';
         $resource = $segments[1] ?? '';
         $permission = self::RESOURCE_PERMISSIONS[$area][$resource] ?? null;
         if ($area === 'support' && $resource === 'cases'
-            && ! in_array(strtoupper($request->getMethod()), ['GET', 'HEAD'], true)) {
+            && ! in_array(strtoupper($method), ['GET', 'HEAD'], true)) {
             $permission = 'support.cases.manage';
         }
+        return $permission;
+    }
+
+    public function before(RequestInterface $request, $arguments = null)
+    {
+        $permission = self::resolvePermission(
+            $request->getUri()->getPath(),
+            $request->getMethod(),
+        );
 
         if (! is_string($permission)) {
             return service('response')->setStatusCode(403)->setBody('Forbidden');
