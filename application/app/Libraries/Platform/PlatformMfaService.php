@@ -75,7 +75,7 @@ final class PlatformMfaService
                 'user_id' => $userId,
                 'secret_ciphertext' => $ciphertext,
                 'enabled_at' => $now,
-                'last_used_step' => $step,
+                'last_used_step' => null,
                 'failed_attempts' => 0,
                 'created_at' => $now,
                 'updated_at' => $now,
