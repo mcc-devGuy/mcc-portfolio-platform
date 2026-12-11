@@ -68,6 +68,7 @@
 
 
 /* Internal support notes: deliberately separate from customer-facing request content. */
+.support-note-form[hidden],.support-assign[hidden] { display:none; }
 .support-notes-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
 .support-internal-label { flex:0 0 auto; border:1px solid var(--line); border-radius:20px; padding:5px 9px; color:var(--muted); font-size:9px; font-weight:800; letter-spacing:.1em; }
 .support-notes-list { margin:14px 0 18px; }
