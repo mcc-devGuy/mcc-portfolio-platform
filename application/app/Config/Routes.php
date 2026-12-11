@@ -22,4 +22,7 @@ $routes->post('account/identities/(:segment)/connect', 'AccountIdentities::conne
 $routes->get('account/identities/(:segment)/callback', 'AccountIdentities::callback/$1');
 $routes->post('account/identities/(:segment)/unlink', 'AccountIdentities::unlink/$1', ['filter' => 'csrf']);
 
+$routes->post('auth/external/(:segment)', 'ExternalAuthentication::start/$1', ['filter' => 'csrf']);
+$routes->get('auth/external/(:segment)/callback', 'ExternalAuthentication::callback/$1');
+
 $routes->get('(:segment)', 'Home::index/$1');
