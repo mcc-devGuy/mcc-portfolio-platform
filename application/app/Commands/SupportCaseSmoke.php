@@ -256,8 +256,8 @@ final class SupportCaseSmoke extends BaseCommand
             $auditCount = $db->table('audit_events')->where('organisation_id', $orgId)
                 ->where('subject_type', 'service_request')->where('subject_id', (string) $caseId)
                 ->countAllResults();
-            if ($auditCount !== 6) {
-                throw new RuntimeException('Support assignment and status changes were not all audited.');
+            if ($auditCount !== 7) {
+                throw new RuntimeException('Support replies, assignment and status changes were not all audited.');
             }
 
             CLI::write('Support case smoke test passed: MFA permission gate, scoped queue, assignment history, lifecycle transitions and audit.', 'green');
