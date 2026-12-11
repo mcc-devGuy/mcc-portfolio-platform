@@ -158,11 +158,11 @@ final class PlatformAuthenticationService
                 return true;
             }
         }
-        $this->establishSession($userId, $now, $authMethod, $ipAddress);
+        $this->establishSession($userId, $now, $authMethod, $ipAddress, $mfaVerified);
         return true;
     }
 
-    private function establishSession(int $userId, string $now, string $authMethod = 'password', string $ipAddress = ''): void
+    private function establishSession(int $userId, string $now, string $authMethod = 'password', string $ipAddress = '', bool $mfaVerified = false): void
     {
         if (! preg_match('/^[a-z0-9._-]{2,40}$/', $authMethod)) {
             throw new \InvalidArgumentException('Invalid authentication method.');
@@ -186,6 +186,7 @@ final class PlatformAuthenticationService
                 'session_token_hash' => hash('sha256', $sessionToken),
                 'session_version' => (int) $user['session_version'],
                 'auth_method' => $authMethod,
+                'mfa_verified' => $mfaVerified ? 1 : 0,
                 'ip_hash' => $ipAddress !== '' ? hash('sha256', $ipAddress) : null,
                 'user_agent_hash' => $userAgent !== '' ? hash('sha256', $userAgent) : null,
                 'created_at' => $now,
@@ -361,6 +362,24 @@ final class PlatformAuthenticationService
             return;
         }
         $this->session->destroy();
+    }
+
+    /** Returns true only when this exact active browser session completed MFA. */
+    public function currentSessionHasMfa(): bool
+    {
+        $userId = $this->authenticatedUserId();
+        $token = $this->session->get('platform_session_token');
+        if ($userId === null || ! is_string($token) || $token === '') {
+            return false;
+        }
+
+        return $this->db->table('platform_user_sessions')
+            ->where('user_id', $userId)
+            ->where('session_token_hash', hash('sha256', $token))
+            ->where('mfa_verified', 1)
+            ->where('revoked_at', null)
+            ->where('expires_at >', date('Y-m-d H:i:s'))
+            ->countAllResults() === 1;
     }
 
     public function authenticatedUserId(): ?int
