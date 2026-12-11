@@ -6,6 +6,7 @@ namespace App\Commands;
 
 use App\Libraries\Platform\PlatformAccessDenied;
 use App\Libraries\Platform\PlatformPrivilegedAccessService;
+use App\Libraries\Platform\PlatformAdministrationService;
 use App\Filters\PlatformPrivilegedMfaFilter;
 use App\Filters\PlatformRoleAuthorizationFilter;
 use CodeIgniter\CLI\BaseCommand;
@@ -228,11 +229,47 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
                 throw new RuntimeException('Platform role assignment and revocation were not audited.');
             }
 
+            $adminQueries = new PlatformAdministrationService($db);
+            $userPage = $adminQueries->listUsers(1, 10, $suffix);
+            if ($userPage['total'] !== 2 || count($userPage['items']) !== 2
+                || ! array_key_exists('mfa_enrolled', $userPage['items'][0])
+                || array_key_exists('password_hash', $userPage['items'][0])) {
+                throw new RuntimeException('The administrative user directory returned incomplete or sensitive account fields.');
+            }
+            $roleList = $adminQueries->listPlatformRoles();
+            if (! in_array('support_agent', array_column($roleList, 'role_key'), true)
+                || ! in_array('platform_admin', array_column($roleList, 'role_key'), true)) {
+                throw new RuntimeException('The platform role directory omitted expected platform roles.');
+            }
+            $auditPage = $adminQueries->listAuditEvents(1, 10, 'platform.role.assigned');
+            if ($auditPage['total'] < 2 || ! isset($auditPage['items'][0]['actor_user_id'])
+                || array_key_exists('ip_hash', $auditPage['items'][0])
+                || array_key_exists('metadata_json', $auditPage['items'][0])) {
+                throw new RuntimeException('The administrative audit reader exposed unexpected fields or omitted role events.');
+            }
+
+            $db->table('organisations')->insert([
+                'organisation_type' => 'business',
+                'legal_name' => 'CI Admin Test ' . $suffix,
+                'display_name' => 'CI Admin Test ' . $suffix,
+                'organisation_status' => 'active',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            $orgId = (int) $db->insertID();
+            $organisationPage = $adminQueries->listOrganisations(1, 10, $suffix);
+            if ($organisationPage['total'] !== 1 || (int) $organisationPage['items'][0]['id'] !== $orgId) {
+                throw new RuntimeException('The administrative organisation directory did not return the test organisation.');
+            }
+
             CLI::write('Privileged access smoke test passed: MFA session assurance, role-specific permissions, support/admin separation, self-grant denial, last-admin protection and audit.', 'green');
         } catch (Throwable $e) {
             CLI::error($e->getMessage());
             throw $e;
         } finally {
+            if (isset($orgId)) {
+                $db->table('organisations')->where('id', $orgId)->delete();
+            }
             if ($ids !== []) {
                 $subjectIds = array_map('strval', array_values($ids));
                 $db->table('audit_events')->where('subject_type', 'platform_user')->whereIn('subject_id', $subjectIds)->delete();
