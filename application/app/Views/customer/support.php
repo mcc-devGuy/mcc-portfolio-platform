@@ -43,7 +43,7 @@ $typeLabels = [
         .support-table th,.support-table td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
         .support-table th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
         .support-table a{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
-        .support-detail-message{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface-soft);border-radius:10px;padding:16px}
+        .support-nav-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--brand);color:#fff;font-size:11px;font-weight:700}.support-detail-message{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface-soft);border-radius:10px;padding:16px}
         @media(max-width:640px){.support-page{padding-top:30px}.support-panel{padding:18px}}
     </style>
 </head>
@@ -54,6 +54,8 @@ $typeLabels = [
     </a>
     <nav class="primary-nav" aria-label="<?= esc($t('Account navigation', 'Kontonavigation')) ?>">
         <a href="<?= site_url('/') ?>"><?= esc($t('Platform overview', 'Plattformübersicht')) ?></a>
+        <a href="<?= site_url('account/support') ?>" aria-current="page"><?= esc($t('Support', 'Support')) ?></a>
+        <a href="<?= site_url('account/notifications') ?>"><?= esc($t('Notifications', 'Benachrichtigungen')) ?><?php if (($notificationUnreadCount ?? 0) > 0): ?> <span class="support-nav-count" aria-label="<?= esc($t((string) $notificationUnreadCount . ' unread notifications', (string) $notificationUnreadCount . ' ungelesene Benachrichtigungen')) ?>"><?= (int) $notificationUnreadCount ?></span><?php endif ?></a>
         <a href="<?= site_url('account/sessions') ?>"><?= esc($t('Account security', 'Kontosicherheit')) ?></a>
     </nav>
 </header>
