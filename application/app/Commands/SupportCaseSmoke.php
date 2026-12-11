@@ -124,7 +124,7 @@ final class SupportCaseSmoke extends BaseCommand
             try {
                 $service->addInternalNote($ids['agent'], $token, $caseId, '   ', '127.0.0.1');
                 throw new RuntimeException('An empty internal note was accepted.');
-            } catch (\\InvalidArgumentException) {
+            } catch (\InvalidArgumentException) {
                 // Empty notes are rejected before a database write.
             }
 
