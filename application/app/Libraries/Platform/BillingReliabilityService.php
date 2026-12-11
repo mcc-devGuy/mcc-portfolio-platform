@@ -57,7 +57,7 @@ final class BillingReliabilityService
         }
 
         $now = $this->now();
-        $this->db->query(
+        $inserted = $this->db->query(
             'INSERT IGNORE INTO payment_provider_events
              (provider, provider_event_id, event_type, organisation_id, payment_transaction_id,
               payload_sha256, signature_verified_at, received_at, status, attempt_count)
@@ -68,11 +68,22 @@ final class BillingReliabilityService
                 $signatureVerifiedAt->format('Y-m-d H:i:s'), $now,
             ],
         );
+        if ($inserted === false) {
+            $error = $this->db->error();
+            throw new RuntimeException('Provider event insert failed: ' . ($error['message'] ?? 'unknown database error'));
+        }
         $created = $this->db->affectedRows() === 1;
-        $event = $this->db->table('payment_provider_events')
-            ->where('provider', strtolower($provider))
-            ->where('provider_event_id', $providerEventId)
-            ->get()->getRowArray();
+        $eventQuery = $this->db->query(
+            'SELECT id, event_type, payload_sha256, organisation_id, payment_transaction_id, status
+             FROM payment_provider_events
+             WHERE `provider` = ? AND provider_event_id = ? LIMIT 1',
+            [strtolower($provider), $providerEventId],
+        );
+        if ($eventQuery === false) {
+            $error = $this->db->error();
+            throw new RuntimeException('Provider event lookup failed: ' . ($error['message'] ?? 'unknown database error'));
+        }
+        $event = $eventQuery->getRowArray();
         if ($event === null) {
             throw new RuntimeException('The provider event could not be persisted.');
         }
