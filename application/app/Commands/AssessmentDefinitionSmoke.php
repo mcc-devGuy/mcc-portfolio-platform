@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\\Commands;
+namespace App\Commands;
 
-use App\\Libraries\\Platform\\AssessmentDefinitionService;
-use CodeIgniter\\CLI\\BaseCommand;
-use CodeIgniter\\CLI\\CLI;
+use App\Libraries\Platform\AssessmentDefinitionService;
+use CodeIgniter\CLI\BaseCommand;
+use CodeIgniter\CLI\CLI;
 use RuntimeException;
 
 /** Pure validation smoke test; no database or customer data is used. */
