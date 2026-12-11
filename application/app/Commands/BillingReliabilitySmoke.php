@@ -128,6 +128,9 @@ final class BillingReliabilitySmoke extends BaseCommand
             if (! $event['created'] || $replay['created'] || $event['id'] !== $replay['id']) {
                 throw new RuntimeException('Provider event replay was not idempotent.');
             }
+            if (! $billing->claimEvent($event['id']) || $billing->claimEvent($event['id'])) {
+                throw new RuntimeException('Provider event claiming was not exclusive.');
+            }
             $billing->markEventProcessed($event['id']);
             $billing->markEventProcessed($event['id']);
             $eventState = $db->table('payment_provider_events')->where('id', $event['id'])->get()->getRowArray();
@@ -140,9 +143,16 @@ final class BillingReliabilitySmoke extends BaseCommand
                 null, null, hash('sha256', 'safe-failed-envelope'), $now,
             );
             $eventIds[] = $failedEvent['id'];
+            if (! $billing->claimEvent($failedEvent['id'])) {
+                throw new RuntimeException('A pending provider event could not be claimed.');
+            }
             $billing->markEventFailed($failedEvent['id'], 'Simulated transient handler failure');
+            if (! $billing->claimEvent($failedEvent['id'])) {
+                throw new RuntimeException('A failed provider event could not be reclaimed for retry.');
+            }
+            $billing->markEventFailed($failedEvent['id'], 'Simulated retry failure');
             $failedEventState = $db->table('payment_provider_events')->where('id', $failedEvent['id'])->get()->getRowArray();
-            if ($failedEventState['status'] !== 'failed' || (int) $failedEventState['attempt_count'] !== 1) {
+            if ($failedEventState['status'] !== 'failed' || (int) $failedEventState['attempt_count'] !== 2) {
                 throw new RuntimeException('Provider event failure was not retained for operational recovery.');
             }
 
