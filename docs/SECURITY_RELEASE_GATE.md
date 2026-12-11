@@ -33,7 +33,10 @@ A successful CI build is necessary but is not sufficient. CI uses disposable ser
 - [ ] Add upstream rate limiting/WAF protection and review the current database login lockout against denial-of-service risks.
 - [ ] Verify TOTP enrolment, encrypted secret storage, sign-in challenge enforcement for both password and Google/Microsoft OIDC, time-step replay rejection, failed-attempt lockout and single-use recovery codes.
 - [ ] Partner-to-client authorisation requires the exact current session to be recorded as MFA-verified; test password-only denial, MFA challenge success, recovery-code success, session revocation and expiry.
-- [ ] Platform administrator/support routes and privileged role assignment are not implemented yet. Do not create or grant these privileges until their session-level MFA gate and target-account MFA enrolment policy are implemented and tested. MFA availability alone is not mandatory coverage.
+- [ ] Privileged role assignment requires an active platform administrator using the exact MFA-verified session; recipients must have MFA enrolled. Self-grant is denied, and the final administrator cannot be revoked.
+- [ ] Platform-admin and support routes must pass central authentication, exact-session MFA assurance and resource-specific platform permission checks. Unknown privileged resources are denied by default.
+- [ ] Verify `support_agent` can access only its assigned support permissions and cannot access platform administration, billing or tenant-management privileges.
+- [ ] Verify each support mutation requires its management permission, not merely read access. Every future controller/service must call `assertPlatformPermission()` for the exact operation; route filters are an additional enforcement layer, not a substitute.
 - [ ] Define passkey requirements and recovery/support procedures before enabling privileged production access.
 
 ## 3. Tenant, partner and data isolation
@@ -108,3 +111,13 @@ A checklist item may be marked complete only with evidence from the relevant env
 - The first platform administrator requires a controlled out-of-band bootstrap after a reviewed production release. Never add a public bootstrap route or seed a production administrator account.
 - Future `platform-admin/*` and `support/*` routes are reserved for central authentication and MFA filters. Each controller must still check its required platform role; an MFA-verified session alone is not authorisation.
 - No production migration, administrator bootstrap, deployment or role assignment is part of this PR.
+
+
+## Platform role-specific authorisation
+
+- Platform roles resolve permissions only through active assignments with `scope_type=platform`; tenant and product roles cannot satisfy platform permission checks.
+- The `support_agent` role is separate from `platform_admin` and receives only the support permission catalogue.
+- The central privileged route chain enforces authentication, exact-session MFA assurance and resource-specific permission mapping. Unknown resources fail closed with HTTP 403.
+- Support case reads require `support.cases.view`; non-read methods require `support.cases.manage`. Account assistance and support audit have separate permission keys.
+- Future controllers must invoke `PlatformPrivilegedAccessService::assertPlatformPermission()` for each sensitive action, including background/API entry points that do not traverse browser filters.
+- No production deployment, production migration or privileged account bootstrap is part of this increment.

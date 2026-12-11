@@ -150,6 +150,7 @@ class PlatformReferenceSeeder extends Seeder
 
         $roles = [
             ['platform_admin', 'Platform administrator', 'platform'],
+            ['support_agent', 'Platform support agent', 'platform'],
             ['organisation_owner', 'Organisation owner', 'organisation'],
             ['organisation_admin', 'Organisation administrator', 'organisation'],
             ['organisation_member', 'Organisation member', 'organisation'],
@@ -177,6 +178,9 @@ class PlatformReferenceSeeder extends Seeder
             'course.enrol', 'course.manage', 'service.request',
             'service.manage', 'audit.view', 'retention.manage',
             'data.deletion.manage',
+            'platform.roles.manage', 'platform.users.manage', 'platform.products.manage',
+            'platform.audit.view', 'platform.settings.manage',
+            'support.cases.view', 'support.cases.manage', 'support.accounts.assist', 'support.audit.view',
         ];
         foreach ($permissions as $permission) {
             $db->table('access_permissions')->ignore(true)->insert([
@@ -197,6 +201,10 @@ class PlatformReferenceSeeder extends Seeder
 
         $rolePermissions = [
             'platform_admin' => $permissions,
+            'support_agent' => [
+                'support.cases.view', 'support.cases.manage',
+                'support.accounts.assist', 'support.audit.view',
+            ],
             'organisation_owner' => [
                 'organisation.view', 'organisation.manage', 'organisation.members.manage',
                 'product.access', 'assessment.create', 'assessment.view', 'assessment.export',
