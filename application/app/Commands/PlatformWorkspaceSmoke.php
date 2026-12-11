@@ -43,6 +43,7 @@ final class PlatformWorkspaceSmoke extends BaseCommand
 
             $lifecycle = new WorkspaceLifecycleService($db);
             $personalId = $lifecycle->ensurePersonalWorkspace($userIds['owner'], 'Personal Smoke ' . $suffix);
+            $organisationIds['personal'] = $personalId;
             if ($lifecycle->ensurePersonalWorkspace($userIds['owner'], 'Ignored Duplicate') !== $personalId) {
                 throw new RuntimeException('Personal workspace provisioning is not idempotent.');
             }
