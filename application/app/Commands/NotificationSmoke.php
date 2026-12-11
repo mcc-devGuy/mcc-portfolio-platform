@@ -25,7 +25,6 @@ final class NotificationSmoke extends BaseCommand
         $now=date('Y-m-d H:i:s');
         $users=[];
         $notificationIds=[];
-        $outboxKey='smoke-notification-'.$suffix;
         $service=new PlatformNotificationService($db);
         try {
             foreach(['owner','other'] as $label){
@@ -45,7 +44,8 @@ final class NotificationSmoke extends BaseCommand
                 throw new RuntimeException('Notification preferences were not persisted.');
             }
 
-            $service->notifySupportReply($users['owner'],987654321,987654321,$now);
+            $messageId=987654321;
+            $service->notifySupportReply($users['owner'],987654321,$messageId,$now);
             $list=$service->listForUser($users['owner']);
             if(count($list['items'])!==1 || (int)$list['unread_count']!==1){
                 throw new RuntimeException('Owner could not list their unread support notification.');
@@ -58,17 +58,21 @@ final class NotificationSmoke extends BaseCommand
             if((int)$service->listForUser($users['owner'])['unread_count']!==1){
                 throw new RuntimeException('A different user changed the notification read state.');
             }
-            $service->markRead($users['owner'],$notificationIds[0]);
-            if((int)$service->listForUser($users['owner'])['unread_count']!==0){
-                throw new RuntimeException('Owner could not mark their notification as read.');
+            if($service->markAllRead($users['other'])!==0
+                || (int)$service->listForUser($users['owner'])['unread_count']!==1){
+                throw new RuntimeException('A different user changed the owner notification through mark-all-read.');
             }
-            $outbox=$db->table('platform_notification_outbox')->where('event_key','support-reply-987654321')->get()->getRowArray();
+            if($service->markAllRead($users['owner'])!==1
+                || (int)$service->listForUser($users['owner'])['unread_count']!==0){
+                throw new RuntimeException('Owner could not mark all notifications as read.');
+            }
+            $outbox=$db->table('platform_notification_outbox')->where('event_key','support-reply-'.$messageId)->get()->getRowArray();
             if($outbox===null || $outbox['delivery_status']!=='held'
                 || str_contains((string)$outbox['payload_json'],'body')){
                 throw new RuntimeException('Provider-neutral email outbox was not safely held or contains message content.');
             }
 
-            CLI::write('Notification smoke passed: per-user visibility, read ownership and preference persistence.','green');
+            CLI::write('Notification smoke passed: per-user visibility, read ownership, mark-all-read and preference persistence.','green');
         } catch(Throwable $e) {
             CLI::error($e->getMessage());
             throw $e;

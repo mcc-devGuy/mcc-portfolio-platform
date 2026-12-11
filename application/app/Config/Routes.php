@@ -26,6 +26,7 @@ $routes->get('account/identities', 'AccountIdentities::index');
 $routes->get('account/notifications', 'AccountNotifications::index');
 $routes->post('account/notifications/preferences', 'AccountNotifications::preferences', ['filter' => 'csrf']);
 $routes->post('account/notifications/(:num)/read', 'AccountNotifications::read/$1', ['filter' => 'csrf']);
+$routes->post('account/notifications/read-all', 'AccountNotifications::readAll', ['filter' => 'csrf']);
 
 // Customer support is protected by the central account authentication filter.
 // It deliberately does not use the privileged support-agent permission chain.
