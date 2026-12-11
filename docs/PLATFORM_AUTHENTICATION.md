@@ -30,7 +30,7 @@ Before enabling these endpoints on a public host:
 - Social login, MFA, passkeys, trusted-device handling and account linking are not exposed yet.
 - Personal and business workspace onboarding and organisation invitation issuance/acceptance are implemented in the workspace lifecycle layer. Invitations are bound to a normalised email address, expire after seven days, are single-use, and cannot grant the organisation-owner role.
 - Rate limiting is a database-backed baseline, not a distributed edge/WAF defence. Production should add upstream throttling and review lockout policy to avoid denial-of-service against a targeted account.
-- Password reset invalidates the current browser session. A session-version mechanism is still needed to revoke all other active sessions.
+- Password reset revokes all registered sessions and increments the account session version. The active-session page also supports individual, other-device and global revocation.
 - Email delivery failures are not exposed to the visitor; production needs a monitored mail queue/retry path and a resend-verification flow.
 - The auth smoke test uses only disposable CI MySQL data. It does not touch production.
 
