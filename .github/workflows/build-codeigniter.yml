@@ -83,6 +83,9 @@ jobs:
           php -l public/index.php
           php -l spark
 
+      - name: Verify browser JavaScript syntax
+        run: node --check application/public/assets/js/platform-admin.js
+
       - name: Verify CodeIgniter boot and routes
         working-directory: /tmp/mcc-app
         env:
