@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/phase1-codeigniter-app-shell
+      - feature/central-auth-and-security-headers
   pull_request:
     branches:
       - main
