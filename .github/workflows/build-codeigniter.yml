@@ -56,7 +56,7 @@ jobs:
 
       - name: Install OIDC JWT validation dependency
         working-directory: /tmp/mcc-app
-        run: composer require firebase/php-jwt:6.11.1 --no-interaction --no-progress
+        run: composer require firebase/php-jwt:7.3.0 --no-interaction --no-progress
 
       - name: Overlay McCarney application code
         run: |
