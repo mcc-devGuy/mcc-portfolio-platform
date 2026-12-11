@@ -151,6 +151,7 @@ class PlatformReferenceSeeder extends Seeder
         $roles = [
             ['platform_admin', 'Platform administrator', 'platform'],
             ['support_agent', 'Platform support agent', 'platform'],
+            ['support_viewer', 'Read-only platform support agent', 'platform'],
             ['organisation_owner', 'Organisation owner', 'organisation'],
             ['organisation_admin', 'Organisation administrator', 'organisation'],
             ['organisation_member', 'Organisation member', 'organisation'],
@@ -204,6 +205,9 @@ class PlatformReferenceSeeder extends Seeder
             'support_agent' => [
                 'support.cases.view', 'support.cases.manage',
                 'support.accounts.assist', 'support.audit.view',
+            ],
+            'support_viewer' => [
+                'support.cases.view',
             ],
             'organisation_owner' => [
                 'organisation.view', 'organisation.manage', 'organisation.members.manage',
