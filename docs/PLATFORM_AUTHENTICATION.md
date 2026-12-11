@@ -5,13 +5,17 @@ This increment adds first-party account registration and session authentication 
 ## Endpoints
 
 - `GET/POST /register`: creates a pending account and sends a one-time email verification link.
-- `GET /verify-email?token=…`: consumes a single-use verification token.
+- `GET /verify-email?token=…`: displays a confirmation form; `POST /verify-email` consumes the single-use token.
 - `GET/POST /login`: verifies the password for an active, verified account and regenerates the session ID.
 - `POST /logout`: destroys the current session.
 - `GET/POST /forgot-password`: sends a generic response and, for an active account, a single-use reset link.
 - `GET/POST /reset-password`: consumes a reset token, updates the password hash, and destroys the current session.
 
 All state-changing routes use the CodeIgniter CSRF filter. Passwords are stored with PHP's `PASSWORD_DEFAULT`; reset and verification tokens are generated from cryptographically secure random bytes and only SHA-256 token hashes are persisted. Login attempts are counted by normalised email and a one-way IP digest, with a temporary lock after eight failures in a 15-minute window. HTTP responses avoid revealing whether an email address is registered.
+
+## MFA configuration
+
+Before a user can enrol an authenticator, configure a dedicated 32-byte random key as base64 in the server environment variable `MCC_MFA_ENCRYPTION_KEY`. Generate it on a trusted machine with `php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'`; transfer it through the hosting provider's secure secret mechanism, never through Git or chat. Keep a protected backup. Losing or rotating this key without re-encrypting stored MFA secrets will prevent affected users from signing in with TOTP. PHP's sodium extension is required. CI uses a disposable test-only key and does not expose a production secret.
 
 ## Required deployment configuration
 
@@ -28,7 +32,7 @@ Before enabling these endpoints on a public host:
 
 - The service creates a platform account only. It does not silently create an organisation or grant memberships; workspace provisioning remains a separate authenticated action.
 - Google and Microsoft OIDC sign-in and authenticated account linking are implemented for identities already linked to an active McCarney account. The platform does not yet issue OIDC tokens for other McCarney applications, including the Academy.
-- MFA and passkeys are not implemented. Define a risk-based requirement before enabling privileged administrative or partner accounts.
+- TOTP authenticator MFA is available as an opt-in account control. Once enabled, both password and linked Google/Microsoft sign-ins require a TOTP or one-time recovery code before a platform session is issued. TOTP secrets are encrypted with libsodium secretbox; recovery codes are stored only as SHA-256 hashes and consumed once. TOTP time steps are replay-protected and challenge failures are temporarily locked. MFA remains opt-in in this increment: privileged-role enforcement and passkeys are separate follow-ups and must be completed before production onboarding of privileged accounts.
 - Personal and business workspace onboarding and organisation invitation issuance/acceptance are implemented in the workspace lifecycle layer. Invitations are bound to a normalised email address, expire after seven days, are single-use, and cannot grant the organisation-owner role.
 - Rate limiting is a database-backed baseline, not a distributed edge/WAF defence. Production should add upstream throttling and review lockout policy to avoid denial-of-service against a targeted account.
 - Password reset revokes all registered sessions and increments the account session version. The active-session page also supports individual, other-device and global revocation.
