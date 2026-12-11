@@ -125,6 +125,8 @@ final class PlatformAuthenticationService
             $this->db->table('platform_users')->where('id', (int) $user['id'])
                 ->update(['password_hash' => password_hash($password, PASSWORD_DEFAULT), 'updated_at' => $now]);
         }
+        // A web request normally starts the session in the framework; CLI smoke tests do not.
+        $this->session->start();
         $this->session->regenerate(true);
         $this->session->set('platform_user_id', (int) $user['id']);
         $this->db->table('platform_users')->where('id', (int) $user['id'])
