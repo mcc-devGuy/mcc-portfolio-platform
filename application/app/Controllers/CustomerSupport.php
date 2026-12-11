@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Libraries\Platform\CustomerSupportService;
+use App\Libraries\Platform\PlatformAuthenticationService;
+use App\Libraries\Platform\PlatformAccessDenied;
+use InvalidArgumentException;
+use RuntimeException;
+use Throwable;
+
+final class CustomerSupport extends BaseController
+{
+    private function userId(): ?int
+    {
+        return (new PlatformAuthenticationService(db_connect(), service('session')))->authenticatedUserId();
+    }
+
+    private function service(): CustomerSupportService
+    {
+        return new CustomerSupportService(db_connect());
+    }
+
+    public function index()
+    {
+        $userId = $this->userId();
+        if ($userId === null) {
+            return redirect()->to('/login');
+        }
+
+        $data = [
+            'workspaces' => $this->service()->listWorkspaces($userId),
+            'requests' => $this->service()->listMyRequests($userId),
+            'selectedRequest' => null,
+            'error' => null,
+            'createdReference' => filter_var($this->request->getGet('created'), FILTER_VALIDATE_INT) ?: null,
+            'locale' => $this->request->getLocale(),
+        ];
+
+        $requestId = filter_var($this->request->getGet('request'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($requestId !== false) {
+            try {
+                $data['selectedRequest'] = $this->service()->getMyRequest($userId, (int) $requestId);
+            } catch (RuntimeException) {
+                return $this->response->setStatusCode(404)->setBody('Not found');
+            }
+        }
+
+        return view('customer/support', $data);
+    }
+
+    public function create()
+    {
+        $userId = $this->userId();
+        if ($userId === null) {
+            return redirect()->to('/login');
+        }
+        $organisationId = filter_var($this->request->getPost('organisation_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $type = (string) $this->request->getPost('service_type');
+        $description = (string) $this->request->getPost('description');
+
+        try {
+            if ($organisationId === false) {
+                throw new InvalidArgumentException('Choose a workspace.');
+            }
+            $id = $this->service()->createRequest($userId, (int) $organisationId, $type, $description, $this->request->getIPAddress());
+            return redirect()->to('/account/support?created=' . $id);
+        } catch (InvalidArgumentException $e) {
+            $data = [
+                'workspaces' => $this->service()->listWorkspaces($userId),
+                'requests' => $this->service()->listMyRequests($userId),
+                'selectedRequest' => null,
+                'error' => $this->request->getLocale() === 'de'
+                    ? 'Bitte prüfen Sie den Anfragetyp und die Beschreibung. Die Beschreibung muss zwischen 10 und 5.000 Zeichen enthalten.'
+                    : 'Please check the request type and description. The description must contain between 10 and 5,000 characters.',
+                'createdReference' => null,
+                'locale' => $this->request->getLocale(),
+            ];
+            return view('customer/support', $data);
+        } catch (PlatformAccessDenied) {
+            return $this->response->setStatusCode(403)->setBody('Forbidden');
+        } catch (Throwable $e) {
+            log_message('error', 'Customer support request failed: {message}', ['message' => $e->getMessage()]);
+            return $this->response->setStatusCode(500)->setBody('The request could not be submitted. Please try again later.');
+        }
+    }
+}
