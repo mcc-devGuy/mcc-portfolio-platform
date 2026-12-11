@@ -49,6 +49,10 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
                 throw new RuntimeException('Future platform-admin and support routes are not registered with the MFA assurance filter.');
             }
             if (PlatformRoleAuthorizationFilter::resolvePermission('/platform-admin/roles', 'GET') !== 'platform.roles.manage'
+                || PlatformRoleAuthorizationFilter::resolvePermission('/platform-admin/users', 'GET') !== 'platform.users.manage'
+                || PlatformRoleAuthorizationFilter::resolvePermission('/platform-admin/organisations', 'GET') !== 'platform.organisations.view'
+                || PlatformRoleAuthorizationFilter::resolvePermission('/platform-admin/audit', 'GET') !== 'platform.audit.view'
+                || PlatformRoleAuthorizationFilter::resolvePermission('/platform-admin/roles/assign', 'POST') !== 'platform.roles.manage'
                 || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases', 'GET') !== 'support.cases.view'
                 || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/42', 'POST') !== 'support.cases.manage'
                 || PlatformRoleAuthorizationFilter::resolvePermission('/support/unknown', 'GET') !== null) {
