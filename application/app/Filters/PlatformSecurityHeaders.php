@@ -36,7 +36,7 @@ final class PlatformSecurityHeaders implements FilterInterface
         if ($path === 'login' || $path === 'register' || $path === 'forgot-password'
             || $path === 'reset-password' || $path === 'verify-email'
             || str_starts_with($path, 'account/') || str_starts_with($path, 'workspace/')
-            || str_starts_with($path, 'auth/external/')) {
+            || str_starts_with($path, 'auth/external/') || $path === 'mfa/challenge') {
             $response->setHeader('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
             $response->setHeader('Pragma', 'no-cache');
             $response->setHeader('Expires', '0');
