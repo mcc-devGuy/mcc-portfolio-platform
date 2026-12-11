@@ -47,6 +47,15 @@ final class BillingReliabilityService
             throw new DomainException('Provider event tenant and payment references must be supplied together.');
         }
 
+        if ($organisationId !== null) {
+            $payment = $this->db->table('payment_transactions')->select('id')
+                ->where('id', $paymentTransactionId)->where('organisation_id', $organisationId)
+                ->get()->getRowArray();
+            if ($payment === null) {
+                throw new DomainException('The provider event payment does not belong to the supplied organisation.');
+            }
+        }
+
         $now = $this->now();
         $this->db->query(
             'INSERT IGNORE INTO payment_provider_events
@@ -60,14 +69,6 @@ final class BillingReliabilityService
             ],
         );
         $created = $this->db->affectedRows() === 1;
-        if ($organisationId !== null) {
-            $payment = $this->db->table('payment_transactions')->select('id')
-                ->where('id', $paymentTransactionId)->where('organisation_id', $organisationId)
-                ->get()->getRowArray();
-            if ($payment === null) {
-                throw new DomainException('The provider event payment does not belong to the supplied organisation.');
-            }
-        }
         $event = $this->db->table('payment_provider_events')
             ->where('provider', strtolower($provider))
             ->where('provider_event_id', $providerEventId)
@@ -228,6 +229,63 @@ final class BillingReliabilityService
             return ['grace_until' => $graceSql, 'failure_count' => (int) $this->db->table('subscription_billing_state')
                 ->select('failure_count')->where('organisation_id', $organisationId)
                 ->where('subscription_id', $subscriptionId)->get()->getRow('failure_count')];
+        });
+    }
+
+    /** End grace access and expire a delinquent subscription once its deadline passes. */
+    public function expireGraceIfDue(
+        int $organisationId,
+        int $subscriptionId,
+        string $eventKey,
+        ?DateTimeImmutable $at = null,
+    ): bool {
+        if ($organisationId < 1 || $subscriptionId < 1 || trim($eventKey) === '' || strlen($eventKey) > 120) {
+            throw new DomainException('A valid tenant, subscription and event key are required.');
+        }
+        $effectiveAt = ($at ?? new DateTimeImmutable())->format('Y-m-d H:i:s');
+
+        return $this->transaction(function () use ($organisationId, $subscriptionId, $eventKey, $effectiveAt): bool {
+            $subscription = $this->lockSubscription($organisationId, $subscriptionId);
+            $state = $this->db->query(
+                'SELECT grace_until FROM subscription_billing_state
+                 WHERE organisation_id = ? AND subscription_id = ? FOR UPDATE',
+                [$organisationId, $subscriptionId],
+            )->getRowArray();
+            if ($subscription['status'] !== 'past_due' || $state === null
+                || $state['grace_until'] === null || $state['grace_until'] > $effectiveAt) {
+                return false;
+            }
+            if (! $this->appendLifecycleEvent($organisationId, $subscriptionId, 'grace_expired', $eventKey, [
+                'effective_at' => $effectiveAt,
+                'grace_until' => $state['grace_until'],
+            ])) {
+                return false;
+            }
+            $this->db->query(
+                "UPDATE customer_entitlements e
+                 INNER JOIN subscription_periods p
+                   ON p.id = e.source_id AND p.organisation_id = e.organisation_id
+                 SET e.status = 'revoked',
+                     e.ends_at = CASE WHEN e.ends_at IS NULL OR e.ends_at > ? THEN ? ELSE e.ends_at END
+                 WHERE p.organisation_id = ? AND p.subscription_id = ?
+                   AND p.status = 'active' AND e.source_type = 'subscription_period'
+                   AND e.status = 'active'",
+                [$effectiveAt, $effectiveAt, $organisationId, $subscriptionId],
+            );
+            $this->db->table('subscription_periods')
+                ->where('organisation_id', $organisationId)
+                ->where('subscription_id', $subscriptionId)
+                ->where('status', 'active')->update(['status' => 'ended']);
+            $this->db->query(
+                "UPDATE subscriptions SET status = 'expired', updated_at = ?
+                 WHERE id = ? AND organisation_id = ?",
+                [$this->now(), $subscriptionId, $organisationId],
+            );
+            $this->db->table('subscription_billing_state')
+                ->where('organisation_id', $organisationId)
+                ->where('subscription_id', $subscriptionId)
+                ->update(['next_retry_at' => null, 'updated_at' => $this->now()]);
+            return true;
         });
     }
 
