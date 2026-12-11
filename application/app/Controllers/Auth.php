@@ -59,14 +59,17 @@ final class Auth extends BaseController
     public function login()
     {
         if ($this->request->getMethod(true) !== 'POST') {
-            return view('auth/login');
+            return view('auth/login', ['externalProviders' => $this->externalProviders()]);
         }
         $email = (string) $this->request->getPost('email');
         $password = (string) $this->request->getPost('password');
         if ($this->auth()->login($email, $password, (string) $this->request->getIPAddress())) {
             return redirect()->to('/');
         }
-        return view('auth/login', ['error' => 'Sign-in failed. Check your details, verify your email, or try again later.']);
+        return view('auth/login', [
+            'error' => 'Sign-in failed. Check your details, verify your email, or try again later.',
+            'externalProviders' => $this->externalProviders(),
+        ]);
     }
 
     public function logout()
@@ -104,6 +107,24 @@ final class Auth extends BaseController
             return view('auth/message', ['message' => 'Your password has been updated. Please sign in again.']);
         }
         return view('auth/reset_password', ['token' => $token, 'error' => 'The reset link is invalid, expired, or the password does not meet the requirements.']);
+    }
+
+    /** @return list<array{key:string,label:string,enabled:bool}> */
+    private function externalProviders(): array
+    {
+        $config = config(\\Config\\FederatedIdentity::class);
+        $labels = ['google' => 'Google', 'microsoft' => 'Microsoft'];
+        $providers = [];
+        foreach ($config->providers as $key => $settings) {
+            if (isset($labels[$key])) {
+                $providers[] = [
+                    'key' => $key,
+                    'label' => $labels[$key],
+                    'enabled' => (bool) ($settings['enabled'] ?? false),
+                ];
+            }
+        }
+        return $providers;
     }
 
     private function sendTokenEmail(string $email, string $subject, string $path, string $token): void
