@@ -241,6 +241,12 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
                 || ! in_array('platform_admin', array_column($roleList, 'role_key'), true)) {
                 throw new RuntimeException('The platform role directory omitted expected platform roles.');
             }
+            $assignments = $adminQueries->listRoleAssignments($ids['recipient']);
+            if (count($assignments) !== 2
+                || ! in_array('support_agent', array_column($assignments, 'role_key'), true)
+                || ! in_array('platform_admin', array_column($assignments, 'role_key'), true)) {
+                throw new RuntimeException('The platform role assignment history is incomplete.');
+            }
             $auditPage = $adminQueries->listAuditEvents(1, 10, 'platform.role.assigned');
             if ($auditPage['total'] < 2 || ! isset($auditPage['items'][0]['actor_user_id'])
                 || array_key_exists('ip_hash', $auditPage['items'][0])
