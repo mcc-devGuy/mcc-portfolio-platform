@@ -82,8 +82,9 @@ final class PlatformMfaService
             ]);
             $codes = [];
             for ($i = 0; $i < 10; $i++) {
-                $codeValue = strtoupper(bin2hex(random_bytes(6)));
-                $codes[] = substr($codeValue, 0, 4) . '-' . substr($codeValue, 4, 4) . '-' . substr($codeValue, 8, 4);
+                // 128 bits of entropy per recovery code; only the hash is stored.
+                $codeValue = strtoupper(bin2hex(random_bytes(16)));
+                $codes[] = implode('-', str_split($codeValue, 4));
                 $this->db->table('platform_user_mfa_recovery_codes')->insert([
                     'user_id' => $userId,
                     'code_hash' => hash('sha256', $codes[$i]),
@@ -152,8 +153,8 @@ final class PlatformMfaService
             $valid = $updated && $this->db->affectedRows() === 1;
         } else {
             $normalised = strtoupper(str_replace('-', '', trim($code)));
-            if (preg_match('/^[A-F0-9]{12}$/', $normalised)) {
-                $recovery = substr($normalised, 0, 4) . '-' . substr($normalised, 4, 4) . '-' . substr($normalised, 8, 4);
+            if (preg_match('/^[A-F0-9]{32}$/', $normalised)) {
+                $recovery = implode('-', str_split($normalised, 4));
                 $record = $this->db->table('platform_user_mfa_recovery_codes')
                     ->where('user_id', $userId)->where('code_hash', hash('sha256', $recovery))
                     ->where('used_at', null)->get()->getRowArray();
@@ -198,8 +199,8 @@ final class PlatformMfaService
         $valid = $step !== null;
         if (! $valid) {
             $normalised = strtoupper(str_replace('-', '', trim($code)));
-            if (preg_match('/^[A-F0-9]{12}$/', $normalised)) {
-                $recovery = substr($normalised, 0, 4) . '-' . substr($normalised, 4, 4) . '-' . substr($normalised, 8, 4);
+            if (preg_match('/^[A-F0-9]{32}$/', $normalised)) {
+                $recovery = implode('-', str_split($normalised, 4));
                 $record = $this->db->table('platform_user_mfa_recovery_codes')->where('user_id', $userId)
                     ->where('code_hash', hash('sha256', $recovery))->where('used_at', null)->get()->getRowArray();
                 if ($record !== null) {
