@@ -101,20 +101,28 @@ final class OrderEntitlementFulfilmentService
                         continue;
                     }
 
-                    $this->db->table('customer_entitlements')->insert([
-                        'organisation_id' => $organisationId,
-                        'user_id' => $order['user_id'] === null ? null : (int) $order['user_id'],
-                        'product_id' => $productId,
-                        'feature_id' => null,
-                        'source_type' => 'order_item',
-                        'source_id' => (int) $item['id'],
-                        'status' => 'active',
-                        'starts_at' => date('Y-m-d H:i:s'),
-                        'ends_at' => null,
-                        'created_at' => date('Y-m-d H:i:s'),
-                    ]);
+                    $timestamp = date('Y-m-d H:i:s');
+                    $this->db->query(
+                        'INSERT IGNORE INTO customer_entitlements
+                         (organisation_id, user_id, product_id, feature_id, source_type, source_id, status, starts_at, ends_at, created_at)
+                         VALUES (?, ?, ?, NULL, ?, ?, ?, ?, NULL, ?)',
+                        [
+                            $organisationId,
+                            $order['user_id'] === null ? null : (int) $order['user_id'],
+                            $productId,
+                            'order_item',
+                            (int) $item['id'],
+                            'active',
+                            $timestamp,
+                            $timestamp,
+                        ],
+                    );
 
-                    $issued++;
+                    if ($this->db->affectedRows() === 1) {
+                        $issued++;
+                    } else {
+                        $alreadyIssued++;
+                    }
                 }
             }
 
@@ -148,14 +156,27 @@ final class OrderEntitlementFulfilmentService
                 throw new DomainException('A bundle order item must reference its price snapshot.');
             }
 
+            $bundle = $this->db->table('product_bundles')
+                ->select('id, is_active')
+                ->where('id', (int) $item['bundle_id'])
+                ->get()->getRowArray();
+            if ($bundle === null || ! $bundle['is_active']) {
+                throw new DomainException('The ordered bundle is missing or inactive.');
+            }
+
             $price = $this->db->table('bundle_prices')
-                ->select('id, bundle_id, billing_interval, is_active')
+                ->select('id, bundle_id, billing_interval, is_active, valid_from, valid_until')
                 ->where('id', (int) $item['bundle_price_id'])
                 ->where('bundle_id', (int) $item['bundle_id'])
                 ->get()->getRowArray();
 
-            if ($price === null) {
-                throw new DomainException('The bundle price does not match the ordered bundle.');
+            if ($price === null || ! $price['is_active']) {
+                throw new DomainException('The bundle price does not match the ordered bundle or is inactive.');
+            }
+
+            $now = date('Y-m-d H:i:s');
+            if ($price['valid_from'] > $now || ($price['valid_until'] !== null && $price['valid_until'] <= $now)) {
+                throw new DomainException('The bundle price was not valid when fulfilment was requested.');
             }
 
             if ($price['billing_interval'] !== 'one_time') {
@@ -207,6 +228,20 @@ final class OrderEntitlementFulfilmentService
             }
             if ($plan['billing_model'] === 'subscription') {
                 return [];
+            }
+            if ($item['plan_price_id'] !== null) {
+                $price = $this->db->table('plan_prices')
+                    ->select('id, plan_id, billing_interval, is_active, valid_from, valid_until')
+                    ->where('id', (int) $item['plan_price_id'])
+                    ->where('plan_id', (int) $item['plan_id'])
+                    ->get()->getRowArray();
+                $now = date('Y-m-d H:i:s');
+                if ($price === null || ! $price['is_active']
+                    || $price['billing_interval'] !== 'one_time'
+                    || $price['valid_from'] > $now
+                    || ($price['valid_until'] !== null && $price['valid_until'] <= $now)) {
+                    throw new DomainException('The ordered plan price is invalid for one-time fulfilment.');
+                }
             }
             $productId = (int) $plan['product_id'];
         }
