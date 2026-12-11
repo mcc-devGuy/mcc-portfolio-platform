@@ -21,14 +21,20 @@ final class HardenSupportCaseTenantIntegrity extends Migration
     public function up()
     {
         foreach (self::TABLES as $table => $constraint) {
-            $mismatch = (int) $this->db->table($table . ' child')
-                ->join('service_requests parent', 'parent.id = child.service_request_id AND parent.organisation_id = child.organisation_id', 'left')
-                ->where('parent.id', null)
-                ->countAllResults();
-            if ($mismatch > 0) {
+            $result = $this->db->query(
+                'SELECT COUNT(*) AS mismatch_count
+                 FROM ' . $this->db->escapeIdentifiers($table) . ' child
+                 LEFT JOIN service_requests parent
+                   ON parent.id = child.service_request_id
+                  AND parent.organisation_id = child.organisation_id
+                 WHERE parent.id IS NULL'
+            )->getRowArray();
+            if ((int) ($result['mismatch_count'] ?? 0) > 0) {
                 throw new RuntimeException('Cannot add support tenant constraint: existing rows do not match their parent case organisation in ' . $table . '.');
             }
+        }
 
+        foreach (self::TABLES as $table => $constraint) {
             $this->dropServiceRequestForeignKey($table);
             $this->db->query(
                 'ALTER TABLE ' . $this->db->escapeIdentifiers($table)
