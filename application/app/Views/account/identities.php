@@ -20,7 +20,10 @@
             <li>
                 <?= esc(ucfirst($provider['key'])) ?>
                 <?php if ($provider['enabled']): ?>
-                    <a href="<?= site_url('account/identities/' . rawurlencode($provider['key']) . '/connect') ?>">Connect</a>
+                    <form method="post" action="<?= site_url('account/identities/' . rawurlencode($provider['key']) . '/connect') ?>">
+                        <?= csrf_field() ?>
+                        <button type="submit">Connect</button>
+                    </form>
                 <?php else: ?>
                     <span>Not configured</span>
                 <?php endif; ?>
