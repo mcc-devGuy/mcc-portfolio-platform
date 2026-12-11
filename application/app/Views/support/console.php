@@ -105,6 +105,27 @@
             <div id="support-assignment-history"></div>
         </article>
 
+
+        <article class="support-card support-history support-messages">
+            <div class="support-notes-heading">
+                <div>
+                    <h3 data-i18n="conversation">Customer conversation</h3>
+                    <p class="support-hint" data-i18n="conversationHint">Visible to the customer and authorised support staff. Keep internal observations in the separate internal notes area.</p>
+                </div>
+                <span class="support-internal-label" data-i18n="customerVisible">CUSTOMER VISIBLE</span>
+            </div>
+            <div id="support-messages-list" class="support-notes-list" aria-live="polite">
+                <p class="support-hint" data-i18n="messagesLoading">Loading conversation…</p>
+            </div>
+            <form id="support-reply-form" class="support-note-form" hidden>
+                <label for="support-reply-body" data-i18n="replyToCustomer">Reply to customer</label>
+                <textarea id="support-reply-body" name="body" rows="4" maxlength="4000" required data-i18n-placeholder="replyPlaceholder" placeholder="Write a customer-visible reply."></textarea>
+                <div class="support-note-form-footer">
+                    <span id="support-reply-count" class="support-hint">0 / 4000</span>
+                    <button type="submit" class="support-button primary" data-i18n="sendReply">Send reply</button>
+                </div>
+            </form>
+        </article>
         <article class="support-card support-history support-notes">
             <div class="support-notes-heading">
                 <div>

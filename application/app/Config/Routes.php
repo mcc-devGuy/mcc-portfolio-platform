@@ -28,6 +28,7 @@ $routes->get('account/identities', 'AccountIdentities::index');
 // It deliberately does not use the privileged support-agent permission chain.
 $routes->get('account/support', 'CustomerSupport::index');
 $routes->post('account/support', 'CustomerSupport::create', ['filter' => 'csrf']);
+$routes->post('account/support/(:num)/messages', 'CustomerSupport::reply/$1', ['filter' => 'csrf']);
 
 // Protected support queue. Every request is checked by auth, MFA and the
 // support-specific permission map; mutations additionally require CSRF.
@@ -35,6 +36,8 @@ $routes->get('support/console', 'SupportConsole::index');
 $routes->get('support/agents', 'SupportCases::agents');
 $routes->get('support/cases', 'SupportCases::index');
 $routes->get('support/cases/(:num)', 'SupportCases::show/$1');
+$routes->get('support/cases/(:num)/messages', 'SupportCases::messages/$1');
+$routes->post('support/cases/(:num)/messages', 'SupportCases::reply/$1', ['filter' => 'csrf']);
 $routes->get('support/cases/(:num)/notes', 'SupportCases::notes/$1');
 $routes->post('support/cases/(:num)/notes', 'SupportCases::addNote/$1', ['filter' => 'csrf']);
 $routes->post('support/cases/(:num)/assign', 'SupportCases::assign/$1', ['filter' => 'csrf']);

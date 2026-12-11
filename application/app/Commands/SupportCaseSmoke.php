@@ -39,6 +39,8 @@ final class SupportCaseSmoke extends BaseCommand
                 || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/12/status', 'POST') !== 'support.cases.manage'
                 || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/12/notes', 'GET') !== 'support.cases.view'
                 || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/12/notes', 'POST') !== 'support.cases.manage'
+                || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/12/messages', 'GET') !== 'support.cases.view'
+                || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/12/messages', 'POST') !== 'support.cases.manage'
                 || PlatformRoleAuthorizationFilter::resolvePermission('/support/unknown', 'GET') !== null) {
                 throw new RuntimeException('Support route permission mapping is not specific or default-deny.');
             }
@@ -127,6 +129,27 @@ final class SupportCaseSmoke extends BaseCommand
                 throw new RuntimeException('The support case detail did not return the service-request description.');
             }
 
+            $replyId = $service->addPublicReply($ids['agent'], $token, $caseId, 'Customer-visible support response ' . $suffix, '127.0.0.1');
+            $messages = $service->listPublicMessages($ids['agent'], $token, $caseId);
+            if (count($messages) !== 1 || (int) $messages[0]['id'] !== $replyId
+                || $messages[0]['author_type'] !== 'support'
+                || ! str_contains((string) $messages[0]['body'], $suffix)) {
+                throw new RuntimeException('The support agent public reply was not returned in the customer conversation.');
+            }
+            if ($service->getCase($ids['agent'], $token, $caseId)['request_status'] !== 'pending_customer') {
+                throw new RuntimeException('A support reply did not move the case to pending_customer.');
+            }
+            $viewerMessages = $service->listPublicMessages($ids['viewer'], $viewerToken, $caseId);
+            if (count($viewerMessages) !== 1 || (int) $viewerMessages[0]['id'] !== $replyId) {
+                throw new RuntimeException('A read-only support user could not read the public conversation.');
+            }
+            try {
+                $service->addPublicReply($ids['viewer'], $viewerToken, $caseId, 'Viewer must not reply', '127.0.0.1');
+                throw new RuntimeException('A read-only support user was allowed to send a customer-visible reply.');
+            } catch (PlatformAccessDenied) {
+                // View-only support permission is correctly denied for public replies.
+            }
+
             $noteId = $service->addInternalNote($ids['agent'], $token, $caseId, 'Internal handover note ' . $suffix, '127.0.0.1');
             $notes = $service->listInternalNotes($ids['agent'], $token, $caseId);
             if (count($notes) !== 1 || (int) $notes[0]['id'] !== $noteId
@@ -174,6 +197,22 @@ final class SupportCaseSmoke extends BaseCommand
                 throw new RuntimeException('The database accepted an internal note whose organisation differs from its case.');
             }
 
+            $mismatchedMessageRejected = false;
+            try {
+                $inserted = $db->table('support_case_messages')->insert([
+                    'service_request_id' => $caseId, 'organisation_id' => $otherOrgId,
+                    'author_user_id' => $ids['agent'], 'author_type' => 'support',
+                    'body' => 'cross-tenant public message probe', 'created_at' => $now,
+                ]);
+                $mismatchedMessageRejected = $inserted === false;
+            } catch (Throwable) {
+                $mismatchedMessageRejected = true;
+            }
+            if (! $mismatchedMessageRejected) {
+                $db->table('support_case_messages')->where('service_request_id', $caseId)->where('organisation_id', $otherOrgId)->delete();
+                throw new RuntimeException('The database accepted a public message whose organisation differs from its case.');
+            }
+
             $mismatchedAssignmentRejected = false;
             try {
                 $inserted = $db->table('support_case_assignments')->insert([
@@ -217,8 +256,8 @@ final class SupportCaseSmoke extends BaseCommand
             $auditCount = $db->table('audit_events')->where('organisation_id', $orgId)
                 ->where('subject_type', 'service_request')->where('subject_id', (string) $caseId)
                 ->countAllResults();
-            if ($auditCount !== 6) {
-                throw new RuntimeException('Support assignment and status changes were not all audited.');
+            if ($auditCount !== 7) {
+                throw new RuntimeException('Support replies, assignment and status changes were not all audited.');
             }
 
             CLI::write('Support case smoke test passed: MFA permission gate, scoped queue, assignment history, lifecycle transitions and audit.', 'green');

@@ -137,6 +137,33 @@ $typeLabels = [
         <h3><?= esc($t('Your message', 'Ihre Nachricht')) ?></h3>
         <p class="support-detail-message"><?= esc($selectedRequest['description'] ?? '') ?></p>
     </section>
+
+    <section class="support-panel" id="conversation" aria-labelledby="conversation-heading">
+        <h3 id="conversation-heading"><?= esc($t('Conversation', 'Nachrichtenverlauf')) ?></h3>
+        <p class="support-note"><?= esc($t('Messages here are visible to you and the authorised support team. Internal staff notes are kept separate and are never shown here.', 'Diese Nachrichten sind für Sie und das berechtigte Supportteam sichtbar. Interne Mitarbeiternotizen werden getrennt gespeichert und hier niemals angezeigt.')) ?></p>
+        <?php if (! empty($_GET['message_error'])): ?>
+            <p class="support-alert" role="alert"><?= esc($t('Your message could not be sent. Please check that it is not empty and the request is still open.', 'Ihre Nachricht konnte nicht gesendet werden. Bitte prüfen Sie, ob sie nicht leer und die Anfrage noch offen ist.')) ?></p>
+        <?php endif; ?>
+        <ol class="support-conversation" style="list-style:none;padding:0;display:grid;gap:14px">
+            <?php foreach (($messages ?? []) as $message): ?>
+                <li style="border:1px solid var(--line);border-radius:12px;padding:14px">
+                    <p><strong><?= esc($message['author_name']) ?></strong> · <?= esc($message['author_type'] === 'support' ? $t('Support team', 'Supportteam') : $t('You', 'Sie')) ?></p>
+                    <p class="support-detail-message"><?= esc($message['body']) ?></p>
+                    <time class="support-note"><?= esc($message['created_at']) ?></time>
+                </li>
+            <?php endforeach; ?>
+        </ol>
+        <?php if ($selectedRequest['request_status'] !== 'closed'): ?>
+        <form class="support-form" method="post" action="<?= site_url('account/support/' . (int) $selectedRequest['id'] . '/messages') ?>">
+            <?= csrf_field() ?>
+            <label for="customer-message"><?= esc($t('Your reply', 'Ihre Antwort')) ?></label>
+            <textarea id="customer-message" name="body" rows="4" maxlength="4000" required></textarea>
+            <button type="submit" class="button"><?= esc($t('Send message', 'Nachricht senden')) ?></button>
+        </form>
+        <?php else: ?>
+            <p class="support-note"><?= esc($t('This request is closed. Reopen it by submitting a new support request.', 'Diese Anfrage ist geschlossen. Bitte reichen Sie eine neue Supportanfrage ein.')) ?></p>
+        <?php endif; ?>
+    </section>
     <?php endif; ?>
 </main>
 </body>

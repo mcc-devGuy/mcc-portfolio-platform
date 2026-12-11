@@ -90,6 +90,50 @@ final class SupportCases extends BaseController
         }
     }
 
+
+    public function messages(int $caseId): ResponseInterface
+    {
+        [$actorId, $token] = $this->actor();
+        if ($actorId === null || $token === null) {
+            return $this->json(['error' => 'forbidden'], 403);
+        }
+        try {
+            return $this->json(['items' => $this->service()->listPublicMessages($actorId, $token, $caseId)]);
+        } catch (PlatformAccessDenied) {
+            return $this->json(['error' => 'forbidden'], 403);
+        } catch (RuntimeException) {
+            return $this->json(['error' => 'not_found'], 404);
+        } catch (Throwable $e) {
+            log_message('error', 'Support public message listing failed: {message}', ['message' => $e->getMessage()]);
+            return $this->json(['error' => 'internal_error'], 500);
+        }
+    }
+
+    public function reply(int $caseId): ResponseInterface
+    {
+        [$actorId, $token] = $this->actor();
+        if ($actorId === null || $token === null) {
+            return $this->json(['error' => 'forbidden'], 403);
+        }
+        try {
+            $body = $this->request->getPost('body');
+            if (! is_string($body)) {
+                return $this->json(['error' => 'invalid_message'], 400);
+            }
+            $id = $this->service()->addPublicReply($actorId, $token, $caseId, $body, $this->request->getIPAddress());
+            return $this->json(['status' => 'created', 'message_id' => $id], 201);
+        } catch (PlatformAccessDenied) {
+            return $this->json(['error' => 'forbidden'], 403);
+        } catch (InvalidArgumentException) {
+            return $this->json(['error' => 'invalid_message_or_closed'], 400);
+        } catch (RuntimeException) {
+            return $this->json(['error' => 'not_found'], 404);
+        } catch (Throwable $e) {
+            log_message('error', 'Support public reply creation failed: {message}', ['message' => $e->getMessage()]);
+            return $this->json(['error' => 'internal_error'], 500);
+        }
+    }
+
     public function notes(int $caseId): ResponseInterface
     {
         [$actorId, $token] = $this->actor();

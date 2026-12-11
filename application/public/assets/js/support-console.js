@@ -16,6 +16,10 @@
     const noteForm = document.getElementById('support-note-form');
     const noteBody = document.getElementById('support-note-body');
     const noteCount = document.getElementById('support-note-count');
+    const messagesList = document.getElementById('support-messages-list');
+    const replyForm = document.getElementById('support-reply-form');
+    const replyBody = document.getElementById('support-reply-body');
+    const replyCount = document.getElementById('support-reply-count');
     let language = 'en';
     let page = 1;
     let pages = 1;
@@ -43,7 +47,8 @@
             internalNotes:'Internal notes',internalNotesHint:'Visible only to authorised support staff. Notes cannot be edited or deleted.',
             internalOnly:'INTERNAL ONLY',notesLoading:'Loading internal notes…',noNotes:'No internal notes yet.',
             addInternalNote:'Add an internal note',notePlaceholder:'Record an internal handover or support observation.',
-            saveNote:'Add note',noteSuccess:'Internal note added.',noteError:'The note could not be saved. Refresh and try again.'
+            saveNote:'Add note',noteSuccess:'Internal note added.',noteError:'The note could not be saved. Refresh and try again.',
+            conversation:'Customer conversation',conversationHint:'Visible to the customer and authorised support staff. Keep internal observations in the separate internal notes area.',customerVisible:'CUSTOMER VISIBLE',messagesLoading:'Loading conversation…',noMessages:'No messages yet.',replyToCustomer:'Reply to customer',replyPlaceholder:'Write a customer-visible reply.',sendReply:'Send reply',replySuccess:'Customer reply sent.',replyError:'The reply could not be sent. Check whether the case is closed.',customer:'Customer',supportTeam:'Support team'
         },
         de: {
             back:'Zur Plattform',signOut:'Abmelden',eyebrow:'MCCARNEY · SERVICE OPERATIONS',title:'Support-Arbeitsbereich',
@@ -65,7 +70,8 @@
             internalNotes:'Interne Notizen',internalNotesHint:'Nur für berechtigte Support-Mitarbeiter sichtbar. Notizen können nicht bearbeitet oder gelöscht werden.',
             internalOnly:'NUR INTERN',notesLoading:'Interne Notizen werden geladen…',noNotes:'Noch keine internen Notizen.',
             addInternalNote:'Interne Notiz hinzufügen',notePlaceholder:'Interne Übergabe oder Support-Beobachtung dokumentieren.',
-            saveNote:'Notiz hinzufügen',noteSuccess:'Interne Notiz hinzugefügt.',noteError:'Die Notiz konnte nicht gespeichert werden. Bitte erneut versuchen.'
+            saveNote:'Notiz hinzufügen',noteSuccess:'Interne Notiz hinzugefügt.',noteError:'Die Notiz konnte nicht gespeichert werden. Bitte erneut versuchen.',
+            conversation:'Kundendialog',conversationHint:'Für Kunden und berechtigte Support-Mitarbeiter sichtbar. Interne Beobachtungen gehören in den separaten Bereich für interne Notizen.',customerVisible:'FÜR KUNDEN SICHTBAR',messagesLoading:'Nachrichten werden geladen…',noMessages:'Noch keine Nachrichten.',replyToCustomer:'Antwort an Kunden',replyPlaceholder:'Kunden sichtbare Antwort verfassen.',sendReply:'Antwort senden',replySuccess:'Antwort an Kunden gesendet.',replyError:'Die Antwort konnte nicht gesendet werden. Bitte prüfen, ob die Anfrage geschlossen ist.',customer:'Kunde',supportTeam:'Supportteam'
         }
     };
     const t = key => words[language][key] || key;
@@ -140,7 +146,10 @@
         }
     };
     const loadAgents = async () => {
-        if (agentsLoaded) return;
+        if (agentsLoaded) {
+            replyForm.hidden = currentCase.request_status === 'closed';
+            return;
+        }
         try {
             const data = await request('/agents');
             assignee.replaceChildren(new Option(t('chooseAgent'),''));
@@ -149,9 +158,11 @@
             agentsLoaded = true;
             document.querySelector('.support-assign').hidden = false;
             noteForm.hidden = false;
+            replyForm.hidden = currentCase.request_status === 'closed';
         } catch (error) {
             document.querySelector('.support-assign').hidden = true;
             noteForm.hidden = true;
+            replyForm.hidden = true;
             if (error.message !== 'forbidden') throw error;
         }
     };
@@ -172,6 +183,50 @@
         });
         table.append(head,body); target.replaceChildren(table);
     };
+
+    const loadMessages = async caseId => {
+        messagesList.replaceChildren(node('p',t('messagesLoading'),'support-hint'));
+        try {
+            const data = await request('/cases/'+caseId+'/messages');
+            const items = data.items || [];
+            if (!items.length) {
+                messagesList.replaceChildren(node('p',t('noMessages'),'support-hint'));
+                return;
+            }
+            const timeline = node('ol',undefined,'support-note-timeline');
+            items.forEach(item => {
+                const entry = node('li',undefined,'support-note-entry');
+                const meta = node('div',undefined,'support-note-meta');
+                meta.append(node('strong',item.author_name || t('notAvailable')),node('span',item.author_type === 'support' ? t('supportTeam') : t('customer')),node('time',item.created_at || ''));
+                entry.append(meta,node('p',item.body,'support-note-body'));
+                timeline.appendChild(entry);
+            });
+            messagesList.replaceChildren(timeline);
+        } catch (error) {
+            messagesList.replaceChildren(node('p',error.message === 'forbidden' ? t('forbidden') : t('error'),'support-hint'));
+        }
+    };
+    replyBody.addEventListener('input',() => {
+        replyCount.textContent = replyBody.value.length+' / 4000';
+    });
+    replyForm.addEventListener('submit',async event => {
+        event.preventDefault();
+        if (!currentCase || !replyBody.value.trim()) return;
+        const submit = replyForm.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+            await mutate('/cases/'+currentCase.id+'/messages',{body:replyBody.value});
+            replyBody.value = '';
+            replyCount.textContent = '0 / 4000';
+            showMessage(t('replySuccess'));
+            await openCase(currentCase.id);
+            await loadQueue();
+        } catch (error) {
+            showMessage(error.message === 'forbidden' ? t('forbidden') : t('replyError'),'error');
+        } finally {
+            submit.disabled = false;
+        }
+    });
     const loadNotes = async caseId => {
         notesList.replaceChildren(node('p',t('notesLoading'),'support-hint'));
         try {
@@ -254,6 +309,7 @@
             });
             renderHistory(item.assignments || []);
             renderActions(item.request_status);
+            await loadMessages(item.id);
             await loadNotes(item.id);
             await loadAgents();
         } catch (error) {
@@ -280,6 +336,7 @@
         document.querySelectorAll('[data-i18n]').forEach(item => {const key=item.dataset.i18n;if(words[language][key])item.textContent=words[language][key];});
         agentsLoaded=false;
         noteBody.placeholder = t('notePlaceholder');
+        replyBody.placeholder = t('replyPlaceholder');
         if(currentCase) openCase(currentCase.id);
         loadQueue();
     });
