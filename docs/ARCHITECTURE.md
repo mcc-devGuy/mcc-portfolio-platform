@@ -1,12 +1,33 @@
 # Platform Architecture
 
-## 1. Architectural decision
-Use a hybrid model:
-- `mc-carney.com`: corporate presence, service information and product marketing.
-- Existing Digital Assurance Academy: remains independent and operational.
-- `apps.mc-carney.com`: separate portfolio application, codebase and database.
+## 1. Domain and application architecture
 
-Do not embed the new platform into the existing CodeIgniter application. Do not share production database credentials with the corporate website or Academy.
+Use one McCarney brand with distinct application and security boundaries:
+
+- `mc-carney.com`: canonical public corporate website, consulting services, product marketing, public resources and legal/company information. `www.mc-carney.com` should redirect to the canonical root host.
+- `apps.mc-carney.com`: the new portfolio platform, its CI4 application, dedicated database, platform identity, customer workspaces, product tools, purchases and platform-native learning services.
+- `academy.mc-carney.com`: the preferred candidate hostname for the existing Digital Assurance Academy, subject to DNS, certificate, hosting and current-URL verification. This is a planned domain alignment, not confirmation that the hostname is already live.
+
+The corporate website, portfolio platform and Academy remain separate deployable applications. Do not embed the platform into the corporate website or Academy codebase. Do not share production database credentials, PHP sessions, or authentication cookies between them. The fact that the hosts are sibling subdomains does not create a legal-entity or GDPR boundary.
+
+### Academy continuity and integration
+
+The existing Digital Assurance Academy remains operational and independent during the transition. Do not migrate, replace, or disrupt it as part of the platform rollout.
+
+The intended customer journey is connected: customers can discover services and courses on the corporate website, use the portfolio platform for products and account/workspace management, and enter Academy learning experiences without unnecessary duplicate registration.
+
+Integration must be designed before implementation:
+
+1. Verify the Academy's current canonical URL, application/codebase, hosting document root, database and available integration interfaces.
+2. Keep the Academy's existing course catalogue/content, enrolments and learning-progress records as its systems of record until a separately approved migration or ownership decision is made.
+3. Treat the platform's course, enrolment and progress tables as platform-native learning capability or an integration model only. Do not dual-write the same course or learner-progress record into both systems.
+4. Define stable cross-system identifiers, API contracts, idempotent synchronisation, error handling and reconciliation before exchanging course or enrolment data.
+5. For shared sign-in, use a standards-based OIDC/SAML identity integration with explicit trust, audience, redirect and account-linking rules. The current platform OIDC implementation is a relying party for Google and Microsoft sign-in; it is not yet an OIDC identity provider for the Academy. Do not attempt SSO by sharing cookies or PHP session storage across subdomains.
+6. Keep each application's authorisation checks and data ownership local. A shared identity must not automatically grant course access, organisation membership or partner permissions.
+
+The eventual Academy hostname may be `academy.mc-carney.com`, but DNS and hosting changes must be separately approved and must not interrupt the current Academy service.
+
+Do not share production database credentials with the corporate website or Academy.
 
 ## 2. Application style
 Start with a modular monolith, not microservices. One independently deployable application contains clearly separated product modules and reusable platform services. This minimises hosting and operational overhead while preserving logical boundaries.
@@ -37,7 +58,7 @@ For the existing documentation repository, first clone it and inspect its conten
 - Light, Dark and Auto/System appearance modes.
 
 ## 5. Hosting layout
-The subdomain document root must point to the framework's public web directory. Application source, environment configuration, dependencies, logs and writable data must remain outside direct public access wherever the hosting provider permits.
+The `apps.mc-carney.com` document root must point to the framework's public web directory. Application source, environment configuration, dependencies, logs and writable data must remain outside direct public access wherever the hosting provider permits. Keep the corporate website and Academy document roots separate. Verify all three actual cPanel document roots before deployment.
 
 Illustrative layout:
 ```
@@ -98,7 +119,9 @@ Each legal or regulatory rule must record:
 Assessments provide orientation and readiness support; they must not guarantee legal compliance. Legal explanations must be professionally reviewed in both languages.
 
 ## 10. Security and operations
-- HTTPS only.
+- HTTPS only, with redirects and correctly validated certificates on every active host.
+- Platform session cookies are host-only for `apps.mc-carney.com`; never set a parent-domain cookie for `.mc-carney.com`.
+- Session cookies are Secure, HttpOnly and SameSite=Lax; use session-based CSRF protection because sibling subdomains are same-site in browser security models.
 - Secrets in environment configuration, never Git.
 - CSRF protection and server-side validation.
 - Output encoding and parameterised database access.
@@ -108,6 +131,7 @@ Assessments provide orientation and readiness support; they must not guarantee l
 - Dependency updates and vulnerability checks.
 - Backup and restore procedure tested before launch.
 - Storage quotas and report retention monitored due to the reported 1 GB account limit.
+- Production release is blocked until every item in [Security release gate](SECURITY_RELEASE_GATE.md) is verified and signed off.
 
 ## 11. Deployment strategy
 Develop locally, commit to GitHub, test, then deploy to a staging or controlled beta environment. Keep a documented rollback procedure. No deployment should modify the existing website or Academy.
