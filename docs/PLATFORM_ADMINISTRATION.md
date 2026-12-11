@@ -2,9 +2,15 @@
 
 ## Scope
 
-This increment provides a protected backend API for the first administration-console phase. It does not expose a public administrator UI.
+This increment provides a protected browser administration console at `/platform-admin/console`, backed by the protected JSON API. It is not a public page: central authentication, exact-session MFA assurance and the `platform.users.manage` permission are required before the console is rendered.
 
 All endpoints are under `/platform-admin/*` and traverse the central authentication filter, exact-session MFA assurance filter, and resource-specific platform permission filter. State-changing endpoints additionally use CodeIgniter CSRF protection. The existing privileged role service repeats the actor's exact MFA-session and active platform-administrator checks inside the transaction.
+
+## Console
+
+The console provides bilingual English/German navigation for account and organisation directories, platform role history and assignment/revocation, and read-only audit events. It uses same-origin requests, the session CSRF token for role mutations, safe text rendering, pagination and server-side permission checks on every API request. A successful role mutation reloads the page to obtain the newly rotated CSRF token.
+
+The console does not expose assessment answers, evidence content, tenant documents, payment data, raw audit metadata or IP hashes. Users without the relevant resource permission see a denied state for that section; support-agent permissions do not grant platform administration access. The console page itself requires `platform.users.manage`; its tabs call APIs with their own independent permissions.
 
 ## Endpoints
 
@@ -38,7 +44,7 @@ This is application-level append-only behaviour, not a claim of tamper-proof sto
 
 ## Deliberate exclusions
 
-- No browser administration console or public administrator bootstrap.
+- No public administrator bootstrap or support-agent console.
 - No account suspension/deletion, organisation suspension, billing changes, product activation or support case actions.
 - No arbitrary cross-tenant record inspection or customer-content browsing.
 - No production migration, deployment, administrator assignment or customer-data changes.
