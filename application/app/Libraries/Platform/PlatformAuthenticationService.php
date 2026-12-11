@@ -182,7 +182,7 @@ final class PlatformAuthenticationService
                 throw new RuntimeException('The authenticated session could not be recorded.');
             }
             $this->db->transCommit();
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             $this->db->transRollback();
             throw $e;
         }
