@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Commands;
 
 use App\Filters\PlatformAuthFilter;
+use App\Filters\PlatformSecurityHeaders;
 use App\Libraries\Platform\PlatformAuthenticationService;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 use CodeIgniter\HTTP\RedirectResponse;
+use Config\Filters as FiltersConfig;
 use RuntimeException;
 use Throwable;
 
