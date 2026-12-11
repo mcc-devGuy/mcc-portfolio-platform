@@ -54,6 +54,10 @@ jobs:
       - name: Create official CodeIgniter 4 App Starter
         run: composer create-project codeigniter4/appstarter:^4.7 /tmp/mcc-app --no-interaction --prefer-dist
 
+      - name: Install OIDC JWT validation dependency
+        working-directory: /tmp/mcc-app
+        run: composer require firebase/php-jwt:^6.11 --no-interaction --no-progress
+
       - name: Overlay McCarney application code
         run: |
           cp -a application/app/. /tmp/mcc-app/app/
