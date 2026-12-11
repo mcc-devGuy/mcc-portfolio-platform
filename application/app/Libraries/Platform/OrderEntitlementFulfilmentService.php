@@ -35,7 +35,7 @@ final class OrderEntitlementFulfilmentService
 
         try {
             $order = $this->db->query(
-                'SELECT id, organisation_id, user_id, status
+                'SELECT id, organisation_id, user_id, status, placed_at
                  FROM customer_orders
                  WHERE id = ? AND organisation_id = ?
                  FOR UPDATE',
@@ -64,7 +64,7 @@ final class OrderEntitlementFulfilmentService
             }
 
             $items = $this->db->query(
-                'SELECT id, product_id, plan_id, bundle_id, bundle_price_id
+                'SELECT id, product_id, plan_id, bundle_id, bundle_price_id, entitlement_snapshot_json
                  FROM order_items
                  WHERE organisation_id = ? AND order_id = ?
                  ORDER BY id ASC
@@ -81,7 +81,7 @@ final class OrderEntitlementFulfilmentService
             $skipped = 0;
 
             foreach ($items as $item) {
-                $products = $this->resolveOneTimeProducts($item);
+                $products = $this->resolveOneTimeProducts($item, $order['placed_at']);
                 if ($products === []) {
                     $skipped++;
                     continue;
@@ -149,7 +149,7 @@ final class OrderEntitlementFulfilmentService
      *
      * @return list<int>
      */
-    private function resolveOneTimeProducts(array $item): array
+    private function resolveOneTimeProducts(array $item, ?string $orderPlacedAt): array
     {
         if ($item['bundle_id'] !== null) {
             if ($item['bundle_price_id'] === null) {
@@ -157,57 +157,59 @@ final class OrderEntitlementFulfilmentService
             }
 
             $bundle = $this->db->table('product_bundles')
-                ->select('id, is_active')
+                ->select('id')
                 ->where('id', (int) $item['bundle_id'])
                 ->get()->getRowArray();
-            if ($bundle === null || ! $bundle['is_active']) {
-                throw new DomainException('The ordered bundle is missing or inactive.');
+            if ($bundle === null) {
+                throw new DomainException('The ordered bundle no longer exists.');
             }
 
             $price = $this->db->table('bundle_prices')
-                ->select('id, bundle_id, billing_interval, is_active, valid_from, valid_until')
+                ->select('id, bundle_id, billing_interval, valid_from, valid_until')
                 ->where('id', (int) $item['bundle_price_id'])
                 ->where('bundle_id', (int) $item['bundle_id'])
                 ->get()->getRowArray();
 
-            if ($price === null || ! $price['is_active']) {
-                throw new DomainException('The bundle price does not match the ordered bundle or is inactive.');
-            }
-
-            $now = date('Y-m-d H:i:s');
-            if ($price['valid_from'] > $now || ($price['valid_until'] !== null && $price['valid_until'] <= $now)) {
-                throw new DomainException('The bundle price was not valid when fulfilment was requested.');
-            }
-
-            if ($price['billing_interval'] !== 'one_time') {
+            if ($price === null || $price['billing_interval'] !== 'one_time') {
                 return [];
             }
+            if ($orderPlacedAt === null
+                || $price['valid_from'] > $orderPlacedAt
+                || ($price['valid_until'] !== null && $price['valid_until'] <= $orderPlacedAt)) {
+                throw new DomainException('The bundle price was not valid when the order was placed.');
+            }
 
-            $rows = $this->db->table('bundle_items')
-                ->select('product_id, plan_id')
-                ->where('bundle_id', (int) $item['bundle_id'])
-                ->orderBy('id', 'ASC')
-                ->get()->getResultArray();
+            // Bundle membership can change after purchase. Fulfil only the
+            // immutable product list captured on the order item at checkout.
+            if ($item['entitlement_snapshot_json'] === null) {
+                throw new DomainException('The bundle order item is missing its entitlement composition snapshot.');
+            }
+
+            try {
+                $snapshot = json_decode($item['entitlement_snapshot_json'], true, 512, JSON_THROW_ON_ERROR);
+            } catch (\\JsonException $e) {
+                throw new DomainException('The bundle entitlement snapshot is invalid.', 0, $e);
+            }
+
+            if (! is_array($snapshot) || ! array_is_list($snapshot) || $snapshot === []) {
+                throw new DomainException('The bundle entitlement snapshot must be a non-empty product ID list.');
+            }
 
             $productIds = [];
-            foreach ($rows as $row) {
-                if ($row['plan_id'] !== null) {
-                    $plan = $this->db->table('product_plans')
-                        ->select('product_id, billing_model, is_active')
-                        ->where('id', (int) $row['plan_id'])
-                        ->get()->getRowArray();
-
-                    if ($plan === null || (int) $plan['product_id'] !== (int) $row['product_id']) {
-                        throw new DomainException('A bundle contains an invalid product plan reference.');
-                    }
-                    if ($plan['billing_model'] === 'subscription') {
-                        continue;
-                    }
-                    if (! $plan['is_active']) {
-                        throw new DomainException('A bundle contains an inactive product plan.');
-                    }
+            foreach ($snapshot as $snapshotProductId) {
+                if (! is_int($snapshotProductId) || $snapshotProductId < 1) {
+                    throw new DomainException('The bundle entitlement snapshot contains an invalid product ID.');
                 }
-                $productIds[] = (int) $row['product_id'];
+                $productIds[] = $snapshotProductId;
+            }
+
+            $productIds = array_values(array_unique($productIds));
+            $existingProducts = $this->db->table('products')
+                ->select('id')
+                ->whereIn('id', $productIds)
+                ->get()->getResultArray();
+            if (count($existingProducts) !== count($productIds)) {
+                throw new DomainException('The bundle entitlement snapshot references a missing product.');
             }
 
             return array_values(array_unique($productIds));
@@ -229,17 +231,19 @@ final class OrderEntitlementFulfilmentService
             if ($plan['billing_model'] === 'subscription') {
                 return [];
             }
+            if ($item['plan_price_id'] === null) {
+                throw new DomainException('A plan-backed order item must retain its plan price snapshot.');
+            }
             if ($item['plan_price_id'] !== null) {
                 $price = $this->db->table('plan_prices')
                     ->select('id, plan_id, billing_interval, is_active, valid_from, valid_until')
                     ->where('id', (int) $item['plan_price_id'])
                     ->where('plan_id', (int) $item['plan_id'])
                     ->get()->getRowArray();
-                $now = date('Y-m-d H:i:s');
-                if ($price === null || ! $price['is_active']
-                    || $price['billing_interval'] !== 'one_time'
-                    || $price['valid_from'] > $now
-                    || ($price['valid_until'] !== null && $price['valid_until'] <= $now)) {
+                if ($price === null || $price['billing_interval'] !== 'one_time'
+                    || $orderPlacedAt === null
+                    || $price['valid_from'] > $orderPlacedAt
+                    || ($price['valid_until'] !== null && $price['valid_until'] <= $orderPlacedAt)) {
                     throw new DomainException('The ordered plan price is invalid for one-time fulfilment.');
                 }
             }
