@@ -29,7 +29,7 @@ Assignments are retained as history. An assignee must have an active platform `s
 - `resolved → open | closed`
 - `closed` is terminal in this increment.
 
-Assignment and status mutations write structured audit events in the same database transaction. Internal notes are stored in a separate append-only `support_case_internal_notes` table and are never included in the ordinary case-detail payload or customer-facing service-request content. Reading notes requires `support.cases.view`; adding notes requires `support.cases.manage`, an exact MFA-verified session and CSRF. Notes are limited to 4,000 characters, are plain text, and cannot be edited or deleted through the support API. The audit event records the note ID and character count, never the note body. Customer messaging, account impersonation, password resets and tenant-content browsing are not included. The separate bilingual browser workspace is available at `/support/console`. It uses the support queue, case detail, eligible-agent directory and case mutation APIs; every API call retains the same server-side MFA and permission checks. The eligible-agent directory is limited to active, MFA-enrolled users with the platform `support_agent` role. Users with view-only permission can still review cases; assignment controls remain unavailable to them.
+Assignment and status mutations write structured audit events in the same database transaction. Internal notes are stored in a separate append-only `support_case_internal_notes` table and are never included in the ordinary case-detail payload or customer-facing service-request content. Reading notes requires `support.cases.view`; adding notes requires `support.cases.manage`, an exact MFA-verified session and CSRF. Notes are limited to 4,000 characters, are plain text, and cannot be edited or deleted through the support API. The audit event records the note ID and character count, never the note body. Customer messaging, account impersonation, password resets and tenant-content browsing are not included. The separate bilingual browser workspace is available at `/support/console`. It uses the support queue, case detail, eligible-agent directory and case mutation APIs; every API call retains the same server-side MFA and permission checks. The eligible-agent directory is limited to active, MFA-enrolled users with the platform `support_agent` role. A separate `support_viewer` platform role has read-only case and note access; it cannot add notes, assign cases, change status or appear in the assignee directory. The support console hides management controls when the user lacks `support.cases.manage`, while the service layer remains authoritative.
 
 ### Internal case notes
 
@@ -38,7 +38,7 @@ Assignment and status mutations write structured audit events in the same databa
 | GET | `/support/cases/{id}/notes` | `support.cases.view` | Read internal staff notes for one case |
 | POST | `/support/cases/{id}/notes` | `support.cases.manage` | Append a plain-text internal note (maximum 4,000 characters) |
 
-Notes are a support-only record, separate from the customer-submitted request description. They are append-only in this increment; no edit or delete endpoint exists. The service validates the parent case and organisation before insertion, and writes the note and metadata-only audit event in one transaction.
+Notes are a support-only record, separate from the customer-submitted request description. They are append-only in this increment; no edit or delete endpoint exists. The service validates the parent case and organisation before insertion, and writes the note and metadata-only audit event in one transaction. Composite foreign keys also enforce at database level that every note and assignment belongs to the same organisation as its referenced service request.
 
 ## Audit handling
 
@@ -46,4 +46,4 @@ Audit events are application-level append-only records, not cryptographically im
 
 ## Release boundary
 
-This change adds one database migration and backend routes only. It does not deploy to production or run a production migration. A separate support-agent browser console can be developed after this backend is reviewed and verified.
+This increment adds a database integrity migration and a read-only support role. The bilingual support console and internal-notes UI are already implemented. It does not deploy to production or run a production migration.
