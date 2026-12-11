@@ -81,6 +81,7 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
             $db->table('platform_user_roles')->insert([
                 'user_id' => $ids['admin'],
                 'role_id' => $roleIds['admin'],
+                'assignment_key' => bin2hex(random_bytes(16)),
                 'assigned_by_user_id' => null,
                 'assigned_at' => $now,
                 'revoked_at' => null,
@@ -150,11 +151,11 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
             }
 
             $auditCount = $db->table('audit_events')
-                ->where('event_key', 'platform.role.assigned')
+                ->like('event_key', 'platform.role.assigned.', 'after')
                 ->whereIn('subject_id', [(string) $ids['admin'], (string) $ids['recipient']])
                 ->countAllResults();
             $revocationCount = $db->table('audit_events')
-                ->where('event_key', 'platform.role.revoked')
+                ->like('event_key', 'platform.role.revoked.', 'after')
                 ->where('subject_id', (string) $ids['admin'])->countAllResults();
             if ($auditCount < 2 || $revocationCount !== 1) {
                 throw new RuntimeException('Platform role assignment and revocation were not audited.');
