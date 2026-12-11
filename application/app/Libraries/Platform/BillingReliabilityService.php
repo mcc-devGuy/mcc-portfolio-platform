@@ -87,16 +87,23 @@ final class BillingReliabilityService
     }
 
     /** Atomically claim a pending or failed inbox item for one worker. */
-    public function claimEvent(int $eventId): bool
+    public function claimEvent(int $eventId, int $leaseSeconds = 300): bool
     {
-        if ($eventId < 1) {
-            throw new DomainException('A valid provider event is required.');
+        if ($eventId < 1 || $leaseSeconds < 30 || $leaseSeconds > 3600) {
+            throw new DomainException('A valid provider event and a 30–3600 second processing lease are required.');
         }
+        $now = new DateTimeImmutable();
+        $nowSql = $now->format('Y-m-d H:i:s');
+        $leaseUntil = $now->modify('+' . $leaseSeconds . ' seconds')->format('Y-m-d H:i:s');
         $this->db->query(
             "UPDATE payment_provider_events
-             SET status = 'processing', attempt_count = attempt_count + 1, last_error = NULL
-             WHERE id = ? AND status IN ('pending', 'failed')",
-            [$eventId],
+             SET status = 'processing', attempt_count = attempt_count + 1,
+                 claimed_at = ?, lease_expires_at = ?, last_error = NULL
+             WHERE id = ? AND (
+                 status IN ('pending', 'failed')
+                 OR (status = 'processing' AND lease_expires_at <= ?)
+             )",
+            [$nowSql, $leaseUntil, $eventId, $nowSql],
         );
         return $this->db->affectedRows() === 1;
     }
@@ -121,7 +128,7 @@ final class BillingReliabilityService
             }
             $this->db->query(
                 "UPDATE payment_provider_events SET status = 'processed',
-                 processed_at = ?, last_error = NULL WHERE id = ?",
+                 processed_at = ?, lease_expires_at = NULL, last_error = NULL WHERE id = ?",
                 [$this->now(), $eventId],
             );
             $this->commit();
@@ -138,7 +145,7 @@ final class BillingReliabilityService
         }
         $this->db->query(
             "UPDATE payment_provider_events
-             SET status = 'failed', last_error = ?
+             SET status = 'failed', lease_expires_at = NULL, last_error = ?
              WHERE id = ? AND status IN ('pending', 'processing', 'failed')",
             [mb_substr($reason, 0, 500), $eventId],
         );
