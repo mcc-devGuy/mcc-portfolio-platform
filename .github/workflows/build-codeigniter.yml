@@ -143,6 +143,7 @@ jobs:
           php spark platform:support-case-smoke
           php spark platform:support-console-smoke
           php spark platform:customer-support-smoke
+          php spark platform:notification-smoke
 
       - name: Record build information
         working-directory: /tmp/mcc-app
