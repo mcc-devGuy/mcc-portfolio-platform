@@ -420,7 +420,7 @@ final class BillingReliabilityService
         if ($organisationId < 1 || $subscriptionId < 1) {
             throw new DomainException('A valid organisation and subscription are required.');
         }
-        $this->lockSubscription($organisationId, $subscriptionId);
+        $subscription = $this->lockSubscription($organisationId, $subscriptionId);
         $periods = $this->db->query(
             'SELECT id, payment_transaction_id, period_start, period_end, status
              FROM subscription_periods WHERE organisation_id = ? AND subscription_id = ? ORDER BY id',
