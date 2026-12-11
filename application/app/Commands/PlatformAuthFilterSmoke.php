@@ -35,6 +35,26 @@ final class PlatformAuthFilterSmoke extends BaseCommand
                 throw new RuntimeException('An unauthenticated request was not redirected to sign-in.');
             }
 
+            $filterConfig = config(FiltersConfig::class);
+            if (($filterConfig->aliases['platformAuth'] ?? null) !== PlatformAuthFilter::class
+                || ($filterConfig->aliases['platformSecurityHeaders'] ?? null) !== PlatformSecurityHeaders::class) {
+                throw new RuntimeException('The central platform filters are not registered.');
+            }
+
+            $headerFilter = new PlatformSecurityHeaders();
+            $headerResponse = $headerFilter->after(service('request'), service('response'));
+            $requiredHeaders = [
+                'X-Content-Type-Options' => 'nosniff',
+                'X-Frame-Options' => 'DENY',
+                'Referrer-Policy' => 'strict-origin-when-cross-origin',
+                'Content-Security-Policy-Report-Only' => "default-src 'self'",
+            ];
+            foreach ($requiredHeaders as $name => $expected) {
+                if (! str_contains($headerResponse->getHeaderLine($name), $expected)) {
+                    throw new RuntimeException('Missing or incorrect security response header: ' . $name);
+                }
+            }
+
             $token = $auth->register($email, 'Auth Filter Smoke Test', 'Correct-Horse-Battery-42!');
             if ($token === '' || ! $auth->verifyEmail($token)) {
                 throw new RuntimeException('The test account could not be registered and verified.');
