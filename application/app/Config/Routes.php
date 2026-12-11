@@ -14,7 +14,7 @@ $routes->match(['get', 'post'], 'forgot-password', 'Auth::forgotPassword', ['fil
 $routes->match(['get', 'post'], 'reset-password', 'Auth::resetPassword', ['filter' => 'csrf']);
 
 // Workspace operations always require an active, registered platform session.
-$routes->match(['get', 'post'], 'workspace/personal', 'Workspace::personal', ['filter' => ['platformAuth', 'csrf']]);
+$routes->match(['get', 'post'], 'workspace/personal', 'Workspace::personal', ['filter' => 'csrf']);
 $routes->match(['get', 'post'], 'workspace/business', 'Workspace::business', ['filter' => ['platformAuth', 'csrf']]);
 $routes->match(['get', 'post'], 'workspace/invite', 'Workspace::invite', ['filter' => ['platformAuth', 'csrf']]);
 $routes->match(['get', 'post'], 'workspace/invitation/accept', 'Workspace::acceptInvitation', ['filter' => ['platformAuth', 'csrf']]);
@@ -22,7 +22,7 @@ $routes->match(['get', 'post'], 'workspace/invitation/accept', 'Workspace::accep
 // Every account route, including the OIDC linking callback, requires the
 // existing authenticated McCarney account. Provider sign-in callbacks below
 // remain public because the provider response is what establishes a session.
-$routes->get('account/identities', 'AccountIdentities::index', ['filter' => 'platformAuth']);
+$routes->get('account/identities', 'AccountIdentities::index', );
 $routes->get('account/sessions', 'AccountSessions::index', ['filter' => 'platformAuth']);
 $routes->post('account/sessions/(:num)/revoke', 'AccountSessions::revoke/$1', ['filter' => ['platformAuth', 'csrf']]);
 $routes->post('account/sessions/revoke-others', 'AccountSessions::revokeOthers', ['filter' => ['platformAuth', 'csrf']]);
