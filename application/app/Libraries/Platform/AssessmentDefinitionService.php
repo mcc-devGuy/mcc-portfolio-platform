@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\\Libraries\\Platform;
+namespace App\Libraries\Platform;
 
 /**
  * Validates versioned assessment definitions before they can be stored or
