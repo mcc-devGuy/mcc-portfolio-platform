@@ -27,7 +27,7 @@ $t=static fn(string $en,string $de):string=>$isGerman?$de:$en;
 <section class="notice-panel"><h2><?= esc($t('Recent notifications','Letzte Benachrichtigungen')) ?> · <?= (int)$notifications['unread_count'] ?></h2>
 <?php if($notifications['items']===[]): ?><p><?= esc($t('You have no notifications yet.','Sie haben noch keine Benachrichtigungen.')) ?></p><?php else: foreach($notifications['items'] as $item): ?>
 <article class="notice-item"><strong><?= esc($t('A support team member replied to your request.','Das Supportteam hat auf Ihre Anfrage geantwortet.')) ?></strong>
-<p class="notice-muted"><?= esc($item['created_at']) ?> · <?= (int)$item['read_at']===0?esc($t('Unread','Ungelesen')):esc($t('Read','Gelesen')) ?></p>
+<p class="notice-muted"><?= esc($item['created_at']) ?> · <?= $item['read_at']===null?esc($t('Unread','Ungelesen')):esc($t('Read','Gelesen')) ?></p>
 <a href="<?= site_url('account/support?request='.(int)$item['resource_id']) ?>"><?= esc($t('Open request','Anfrage öffnen')) ?></a>
 <?php if($item['read_at']===null): ?><form method="post" action="<?= site_url('account/notifications/'.(int)$item['id'].'/read') ?>"><?= csrf_field() ?><button type="submit"><?= esc($t('Mark as read','Als gelesen markieren')) ?></button></form><?php endif ?>
 </article>
