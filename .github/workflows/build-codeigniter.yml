@@ -104,6 +104,7 @@ jobs:
           php spark migrate:status
           php app/Tests/Database/TenantIsolationSmoke.php
           php spark platform:smoke
+          php spark platform:auth-smoke
 
       - name: Record build information
         working-directory: /tmp/mcc-app
