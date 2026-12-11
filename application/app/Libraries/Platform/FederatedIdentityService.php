@@ -203,6 +203,7 @@ final class FederatedIdentityService
     {
         $provider = $this->normaliseProvider($provider);
         $this->assertActiveUser($userId);
+        $now = date('Y-m-d H:i:s');
 
         $this->db->transBegin();
         try {
