@@ -83,7 +83,7 @@ final class AssessmentTemplateCatalogueService
         }
     }
 
-    public function publishVersion(int $templateId, int $versionId, int $actorUserId): void
+    public function publishVersion(int $templateId, int $versionId, ?int $actorUserId): void
     {
         $this->db->transBegin();
         try {
