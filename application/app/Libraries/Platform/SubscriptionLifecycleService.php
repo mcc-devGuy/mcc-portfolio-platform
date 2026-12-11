@@ -48,15 +48,20 @@ final class SubscriptionLifecycleService
                 || (bool) $subscription['cancel_at_period_end']) {
                 throw new DomainException('This subscription cannot receive another billing period.');
             }
+            if ($subscription['current_period_end'] !== null
+                && $payloadPeriodStart = $periodStart->format('Y-m-d H:i:s')
+                && $payloadPeriodStart < $subscription['current_period_end']) {
+                throw new DomainException('A new paid period cannot overlap the current subscription period.');
+            }
 
             $payment = $this->db->query(
-                "SELECT id FROM payment_transactions
+                "SELECT id, currency_id FROM payment_transactions
                  WHERE id = ? AND organisation_id = ? AND subscription_id = ? AND status = 'succeeded'
                  FOR UPDATE",
                 [$paymentTransactionId, $organisationId, $subscriptionId],
             )->getRowArray();
-            if ($payment === null) {
-                throw new DomainException('A succeeded payment for this exact subscription is required.');
+            if ($payment === null || (int) $payment['currency_id'] !== (int) $subscription['currency_id']) {
+                throw new DomainException('A succeeded payment in the subscription currency is required.');
             }
 
             $items = $this->db->query(
@@ -289,7 +294,7 @@ final class SubscriptionLifecycleService
     private function lockSubscription(int $organisationId, int $subscriptionId): array
     {
         $row = $this->db->query(
-            'SELECT id, organisation_id, user_id, status, current_period_start,
+            'SELECT id, organisation_id, user_id, currency_id, status, current_period_start,
                     current_period_end, cancel_at_period_end
              FROM subscriptions WHERE id = ? AND organisation_id = ? FOR UPDATE',
             [$subscriptionId, $organisationId],
