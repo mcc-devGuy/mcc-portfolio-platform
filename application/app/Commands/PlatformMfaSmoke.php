@@ -65,8 +65,12 @@ final class PlatformMfaSmoke extends BaseCommand
             if (! $auth->login($email, 'Correct-Horse-Battery-42!', '127.0.0.1') || ! $mfa->hasPendingLoginChallenge()) {
                 throw new RuntimeException('Second password sign-in did not require MFA.');
             }
-            if (! $mfa->completeLoginChallenge($recoveryCodes[0]) || $auth->authenticatedUserId() !== $userId) {
-                throw new RuntimeException('A valid one-time recovery code was not accepted.');
+            if ($mfa->completeLoginChallenge($validCode)) {
+                throw new RuntimeException('A TOTP value already used for sign-in was replayed successfully.');
+            }
+            $nextStepCode = self::totp($setup['secret'], (int) floor(time() / 30) + 1);
+            if (! $mfa->completeLoginChallenge($nextStepCode) || $auth->authenticatedUserId() !== $userId) {
+                throw new RuntimeException('A fresh TOTP time step was not accepted.');
             }
 
             $auth->logout();
@@ -76,12 +80,11 @@ final class PlatformMfaSmoke extends BaseCommand
             if ($mfa->completeLoginChallenge($recoveryCodes[0])) {
                 throw new RuntimeException('A consumed recovery code was accepted a second time.');
             }
-            $validCode = self::totp($setup['secret'], (int) floor(time() / 30));
-            if (! $mfa->completeLoginChallenge($validCode) || $auth->authenticatedUserId() !== $userId) {
-                throw new RuntimeException('TOTP sign-in failed after recovery-code reuse rejection.');
+            if (! $mfa->completeLoginChallenge($recoveryCodes[1]) || $auth->authenticatedUserId() !== $userId) {
+                throw new RuntimeException('A second valid one-time recovery code was not accepted.');
             }
 
-            if (! $mfa->disable($userId, $recoveryCodes[1]) || $mfa->isEnabled($userId)) {
+            if (! $mfa->disable($userId, $recoveryCodes[2]) || $mfa->isEnabled($userId)) {
                 throw new RuntimeException('MFA could not be disabled with a valid recovery code.');
             }
             CLI::write('Platform MFA smoke test passed: encrypted TOTP, challenge enforcement, replay protection and one-time recovery codes.', 'green');
