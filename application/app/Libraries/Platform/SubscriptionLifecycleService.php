@@ -135,6 +135,21 @@ final class SubscriptionLifecycleService
                  WHERE id = ? AND organisation_id = ?",
                 [$payload['period_start'], $payload['period_start'], $payload['period_end'], $now, $subscriptionId, $organisationId],
             );
+            $this->db->table('subscription_periods')
+                ->where('organisation_id', $organisationId)
+                ->where('subscription_id', $subscriptionId)
+                ->where('status', 'active')
+                ->where('period_end <=', $payload['period_start'])
+                ->update(['status' => 'ended']);
+            $this->db->table('subscription_billing_state')
+                ->where('organisation_id', $organisationId)
+                ->where('subscription_id', $subscriptionId)
+                ->update([
+                    'failure_count' => 0,
+                    'grace_until' => null,
+                    'next_retry_at' => null,
+                    'updated_at' => $now,
+                ]);
 
             return ['applied' => true, 'period_id' => $periodId, 'granted' => $granted];
         });
