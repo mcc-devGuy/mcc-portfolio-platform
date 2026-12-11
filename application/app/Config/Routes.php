@@ -24,6 +24,11 @@ $routes->match(['get', 'post'], 'workspace/invitation/accept', 'Workspace::accep
 
 $routes->get('account/identities', 'AccountIdentities::index');
 
+// Customer support is protected by the central account authentication filter.
+// It deliberately does not use the privileged support-agent permission chain.
+$routes->get('account/support', 'CustomerSupport::index');
+$routes->post('account/support', 'CustomerSupport::create', ['filter' => 'csrf']);
+
 // Protected support queue. Every request is checked by auth, MFA and the
 // support-specific permission map; mutations additionally require CSRF.
 $routes->get('support/console', 'SupportConsole::index');
