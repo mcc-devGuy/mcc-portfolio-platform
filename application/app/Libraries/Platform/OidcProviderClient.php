@@ -82,6 +82,7 @@ final class OidcProviderClient
 
         $response = $this->http->post($tokenEndpoint, [
             'timeout' => 12,
+            'allow_redirects' => false,
             'headers' => ['Accept' => 'application/json', 'Content-Type' => 'application/x-www-form-urlencoded'],
             'body' => http_build_query([
                 'grant_type' => 'authorization_code',
@@ -105,6 +106,7 @@ final class OidcProviderClient
 
         $jwksResponse = $this->http->get($jwksUri, [
             'timeout' => 12,
+            'allow_redirects' => false,
             'headers' => ['Accept' => 'application/json'],
         ]);
         if ($jwksResponse->getStatusCode() !== 200) {
@@ -115,6 +117,13 @@ final class OidcProviderClient
             throw new RuntimeException('The identity provider signing keys are invalid.');
         }
 
+        $jwtParts = explode('.', $idToken);
+        $headerJson = count($jwtParts) === 3 ? base64_decode(strtr($jwtParts[0], '-_', '+/')) : false;
+        $jwtHeader = is_string($headerJson) ? json_decode($headerJson, true) : null;
+        if (! is_array($jwtHeader) || ($jwtHeader['alg'] ?? null) !== 'RS256') {
+            throw new RuntimeException('The identity-provider ID token uses an unsupported signing algorithm.');
+        }
+
         try {
             $claims = JWT::decode($idToken, JWK::parseKeySet($jwks));
         } catch (Throwable $e) {
@@ -122,7 +131,9 @@ final class OidcProviderClient
         }
 
         $issuer = (string) ($metadata['issuer'] ?? '');
-        if ($issuer === '' || ! isset($claims->iss) || ! hash_equals($issuer, (string) $claims->iss)) {
+        $expectedIssuer = (string) ($this->config['expected_issuer'] ?? '');
+        if ($issuer === '' || $expectedIssuer === '' || ! hash_equals($expectedIssuer, $issuer)
+            || ! isset($claims->iss) || ! hash_equals($expectedIssuer, (string) $claims->iss)) {
             throw new RuntimeException('The identity-provider issuer did not match.');
         }
 
@@ -130,11 +141,17 @@ final class OidcProviderClient
         if (! in_array($this->config['client_id'], $audiences, true)) {
             throw new RuntimeException('The identity-provider audience did not match.');
         }
-        if (count($audiences) > 1 && (! isset($claims->azp) || ! hash_equals($this->config['client_id'], (string) $claims->azp))) {
+        if (isset($claims->azp) && ! hash_equals($this->config['client_id'], (string) $claims->azp)) {
             throw new RuntimeException('The identity-provider authorised party did not match.');
+        }
+        if (count($audiences) > 1 && ! isset($claims->azp)) {
+            throw new RuntimeException('The identity-provider authorised party was missing.');
         }
         if (! isset($claims->nonce) || ! hash_equals($expectedNonce, (string) $claims->nonce)) {
             throw new RuntimeException('The identity-provider nonce did not match.');
+        }
+        if (! isset($claims->iat) || ! is_numeric($claims->iat) || (int) $claims->iat > time() + 60) {
+            throw new RuntimeException('The identity-provider issued-at claim is invalid.');
         }
         if (! isset($claims->sub) || ! is_string($claims->sub) || $claims->sub === '' || strlen($claims->sub) > 255) {
             throw new RuntimeException('The identity provider subject is invalid.');
