@@ -17,7 +17,7 @@ All state-changing routes use the CodeIgniter CSRF filter. Passwords are stored 
 
 Before enabling these endpoints on a public host:
 
-1. Serve the application exclusively over HTTPS and configure the session cookie as Secure, HttpOnly and SameSite=Lax in the deployed CodeIgniter configuration.
+1. Serve the application exclusively over HTTPS. The repository now supplies a dedicated `Config\\Cookie`, `Config\\Session` and `Config\\Security` configuration: Secure cookies, host-only scope (empty cookie domain), HttpOnly, SameSite=Lax, a dedicated `mcc_session` cookie name, and session-based CSRF. Verify the actual `Set-Cookie` header and CSRF rejection behaviour on the HTTPS staging host; do not broaden cookie scope to `.mc-carney.com`.
 2. Configure a verified sender address and authenticated SMTP transport through environment-backed CodeIgniter email settings. Never commit SMTP credentials.
 3. Set a strong, private `encryption.key` and keep application secrets outside the repository.
 4. Configure the correct canonical `app.baseURL`; verification and reset links are built from it.
@@ -27,11 +27,13 @@ Before enabling these endpoints on a public host:
 ## Deliberate boundaries and follow-up work
 
 - The service creates a platform account only. It does not silently create an organisation or grant memberships; workspace provisioning remains a separate authenticated action.
-- Social login, MFA, passkeys, trusted-device handling and account linking are not exposed yet.
+- Google and Microsoft OIDC sign-in and authenticated account linking are implemented for identities already linked to an active McCarney account. The platform does not yet issue OIDC tokens for other McCarney applications, including the Academy.
+- MFA and passkeys are not implemented. Define a risk-based requirement before enabling privileged administrative or partner accounts.
 - Personal and business workspace onboarding and organisation invitation issuance/acceptance are implemented in the workspace lifecycle layer. Invitations are bound to a normalised email address, expire after seven days, are single-use, and cannot grant the organisation-owner role.
 - Rate limiting is a database-backed baseline, not a distributed edge/WAF defence. Production should add upstream throttling and review lockout policy to avoid denial-of-service against a targeted account.
 - Password reset revokes all registered sessions and increments the account session version. The active-session page also supports individual, other-device and global revocation.
+- Registered platform sessions have a 30-day absolute expiry; the CodeIgniter session handler has a separate two-hour inactivity expiry. Review both values against product risk and user experience.
 - Email delivery failures are not exposed to the visitor; production needs a monitored mail queue/retry path and a resend-verification flow.
 - The auth smoke test uses only disposable CI MySQL data. It does not touch production.
 
-This implementation is a reviewable security foundation, not a claim of production readiness. Complete staging security review and the follow-up controls above before customer launch.
+This implementation is a reviewable security foundation, not a claim of production readiness. Production remains blocked until the complete [Security release gate](SECURITY_RELEASE_GATE.md), including real-host cookie/CSRF checks, provider callback tests, tenant-isolation review, operational controls and a staging restore exercise, has been passed.
