@@ -24,6 +24,10 @@ $routes->match(['get', 'post'], 'workspace/invitation/accept', 'Workspace::accep
 
 $routes->get('account/identities', 'AccountIdentities::index');
 
+// The console is a protected browser page; its API calls are independently
+// checked against the permission assigned to each resource.
+$routes->get('platform-admin/console', 'PlatformAdminConsole::index');
+
 // Platform administration API. URI filters enforce authentication, MFA and
 // resource-specific platform permissions; mutations also require CSRF.
 $routes->get('platform-admin/users', 'PlatformAdmin::users');

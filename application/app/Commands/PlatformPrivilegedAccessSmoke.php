@@ -199,6 +199,9 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
                 $ids['recipient'], $recipientMfaToken, 'platform.roles.manage',
             ), 'A support agent accessed platform role management.');
             self::expectDenied(fn () => $service->assertPlatformPermission(
+                $ids['recipient'], $recipientMfaToken, 'platform.users.manage',
+            ), 'A support agent accessed the platform administration console.');
+            self::expectDenied(fn () => $service->assertPlatformPermission(
                 $ids['recipient'], $recipientMfaToken, 'billing.manage',
             ), 'A support agent accessed organisation billing privileges.');
             $service->assertPlatformPermission($ids['admin'], $tokens['verified'], 'platform.roles.manage');
