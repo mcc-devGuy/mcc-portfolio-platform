@@ -176,6 +176,22 @@ final class SupportCaseSmoke extends BaseCommand
                 throw new RuntimeException('The database accepted an internal note whose organisation differs from its case.');
             }
 
+            $mismatchedMessageRejected = false;
+            try {
+                $inserted = $db->table('support_case_messages')->insert([
+                    'service_request_id' => $caseId, 'organisation_id' => $otherOrgId,
+                    'author_user_id' => $ids['agent'], 'author_type' => 'support',
+                    'body' => 'cross-tenant public message probe', 'created_at' => $now,
+                ]);
+                $mismatchedMessageRejected = $inserted === false;
+            } catch (Throwable) {
+                $mismatchedMessageRejected = true;
+            }
+            if (! $mismatchedMessageRejected) {
+                $db->table('support_case_messages')->where('service_request_id', $caseId)->where('organisation_id', $otherOrgId)->delete();
+                throw new RuntimeException('The database accepted a public message whose organisation differs from its case.');
+            }
+
             $mismatchedAssignmentRejected = false;
             try {
                 $inserted = $db->table('support_case_assignments')->insert([
