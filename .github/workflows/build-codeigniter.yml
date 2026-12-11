@@ -115,6 +115,7 @@ jobs:
 
           php spark platform:external-signin-smoke
           php spark platform:session-smoke
+          php spark platform:security-config-smoke
       - name: Record build information
         working-directory: /tmp/mcc-app
         run: |
