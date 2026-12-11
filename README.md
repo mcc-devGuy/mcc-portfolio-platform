@@ -14,6 +14,7 @@ See:
 - [McCarney website visual reference](docs/BRAND_REFERENCE.md)
 - [Phase 1 infrastructure baseline](docs/PHASE_1_BASELINE.md)
 - [Production security release gate](docs/SECURITY_RELEASE_GATE.md)
+- [Platform administration backend](docs/PLATFORM_ADMINISTRATION.md)
 
 ## Environment
 - Application host: https://apps.mc-carney.com
