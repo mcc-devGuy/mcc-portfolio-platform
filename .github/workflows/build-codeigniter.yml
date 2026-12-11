@@ -20,6 +20,7 @@ on:
       - feature/customer-support-conversations
       - feature/in-app-notifications-preferences
       - feature/product-entitlement-access-service
+      - feature/order-entitlement-fulfilment
   pull_request:
     branches:
       - main
@@ -146,6 +147,7 @@ jobs:
           php spark platform:customer-support-smoke
           php spark platform:notification-smoke
           php spark platform:entitlement-smoke
+          php spark platform:order-entitlement-smoke
 
       - name: Record build information
         working-directory: /tmp/mcc-app
