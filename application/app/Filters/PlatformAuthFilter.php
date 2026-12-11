@@ -20,7 +20,7 @@ final class PlatformAuthFilter implements FilterInterface
 
         // Do not preserve arbitrary return URLs. A fixed local destination
         // avoids creating an open-redirect parameter at the login boundary.
-        return redirect()->to('/login')->with('auth_required', true);
+        return redirect()->to('/login');
     }
 
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
