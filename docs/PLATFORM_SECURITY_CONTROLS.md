@@ -17,7 +17,19 @@ The following routes intentionally remain reachable without an existing McCarney
 
 The external sign-in callback must be public because it establishes the session. It still validates the session-bound OIDC state, nonce, PKCE verifier, provider signature/claims and the previously linked provider subject. It does not create an account or match users by email.
 
-Any future protected controller or route must be registered with the `platformAuth` filter. Do not rely on hidden navigation links or controller UI logic as access control.
+Any future protected controller or route must be registered with the `platformAuth` filter. Do not rely on hidden navigation links or controller UI logic as access control. The route inventory is a release-controlled artefact: new admin, product, billing, assessment, learning, service and API routes must be classified as public or authenticated and tenant-scoped before implementation.
+
+## Role scope and tenant authorisation
+
+Role scope is enforced by the authorisation service, not merely by the role assignment screen or foreign keys:
+
+- Membership-wide assignments may grant only `organisation` or `partner` scoped roles.
+- Product assignments may grant only `product` scoped roles and require the exact product ID in the permission check.
+- `platform` scoped roles do not become platform administrators merely because an erroneous row is inserted into an organisation membership.
+- Partner client access additionally requires a `partner` scoped role, an active partner membership/account/organisation, an active client organisation, an active relationship, an unexpired and unrevoked grant, sufficient access level, and an explicit product mapping for product-scoped grants.
+- A product grant does not imply organisation-wide client access. A write grant does not imply admin access.
+
+CI's `platform:smoke` test exercises cross-tenant context substitution, misassigned role scopes, valid and expired product roles, product boundaries, partner role requirements, wrong-product denial, access-level limits, grant expiry/revocation, relationship suspension/expiry, and partner/client suspension. These are disposable MySQL integration tests; they do not replace staging tests of every future product data endpoint.
 
 ## Response headers
 
