@@ -146,7 +146,10 @@
         }
     };
     const loadAgents = async () => {
-        if (agentsLoaded) return;
+        if (agentsLoaded) {
+            replyForm.hidden = currentCase.request_status === 'closed';
+            return;
+        }
         try {
             const data = await request('/agents');
             assignee.replaceChildren(new Option(t('chooseAgent'),''));
