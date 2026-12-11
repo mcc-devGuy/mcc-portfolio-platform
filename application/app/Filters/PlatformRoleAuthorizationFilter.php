@@ -41,6 +41,10 @@ final class PlatformRoleAuthorizationFilter implements FilterInterface
         $area = $segments[0] ?? '';
         $resource = $segments[1] ?? '';
         $permission = self::RESOURCE_PERMISSIONS[$area][$resource] ?? null;
+        if ($area === 'support' && $resource === 'cases'
+            && ! in_array(strtoupper($request->getMethod()), ['GET', 'HEAD'], true)) {
+            $permission = 'support.cases.manage';
+        }
 
         if (! is_string($permission)) {
             return service('response')->setStatusCode(403)->setBody('Forbidden');
