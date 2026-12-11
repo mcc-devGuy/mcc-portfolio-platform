@@ -48,6 +48,16 @@ final class PlatformNotificationService
             ->update(['read_at'=>date('Y-m-d H:i:s')]);
     }
 
+    /** Mark every unread notification belonging to this user as read. */
+    public function markAllRead(int $userId): int
+    {
+        $builder = $this->db->table('platform_notifications')
+            ->where('user_id', $userId)
+            ->where('read_at', null);
+        $builder->update(['read_at' => date('Y-m-d H:i:s')]);
+        return $this->db->affectedRows();
+    }
+
     public function notifySupportReply(int $recipientId, int $caseId, int $messageId, string $now): void
     {
         $prefs = $this->preferences($recipientId);
