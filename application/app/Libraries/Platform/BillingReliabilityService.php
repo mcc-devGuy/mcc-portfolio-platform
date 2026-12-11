@@ -60,6 +60,14 @@ final class BillingReliabilityService
             ],
         );
         $created = $this->db->affectedRows() === 1;
+        if ($organisationId !== null) {
+            $payment = $this->db->table('payment_transactions')->select('id')
+                ->where('id', $paymentTransactionId)->where('organisation_id', $organisationId)
+                ->get()->getRowArray();
+            if ($payment === null) {
+                throw new DomainException('The provider event payment does not belong to the supplied organisation.');
+            }
+        }
         $event = $this->db->table('payment_provider_events')
             ->where('provider', strtolower($provider))
             ->where('provider_event_id', $providerEventId)
@@ -95,13 +103,11 @@ final class BillingReliabilityService
             if (! in_array($event['status'], ['pending', 'processing'], true)) {
                 throw new DomainException('Only pending or processing provider events can be completed.');
             }
-            $this->db->table('payment_provider_events')->where('id', $eventId)->update([
-                'status' => 'processed',
-                'processed_at' => $this->now(),
-                'attempt_count' => (int) $this->db->table('payment_provider_events')
-                    ->select('attempt_count')->where('id', $eventId)->get()->getRow('attempt_count') + 1,
-                'last_error' => null,
-            ]);
+            $this->db->query(
+                "UPDATE payment_provider_events SET status = 'processed',
+                 processed_at = ?, attempt_count = attempt_count + 1, last_error = NULL WHERE id = ?",
+                [$this->now(), $eventId],
+            );
             $this->commit();
         } catch (Throwable $e) {
             $this->db->transRollback();
@@ -176,7 +182,16 @@ final class BillingReliabilityService
                 'grace_until' => $graceSql,
                 'next_retry_at' => $nextRetryAt?->format('Y-m-d H:i:s'),
             ];
-            $this->appendLifecycleEvent($organisationId, $subscriptionId, 'renewal_failed', $eventKey, $payload);
+            if (! $this->appendLifecycleEvent($organisationId, $subscriptionId, 'renewal_failed', $eventKey, $payload)) {
+                $state = $this->db->table('subscription_billing_state')->select('grace_until, failure_count')
+                    ->where('organisation_id', $organisationId)->where('subscription_id', $subscriptionId)
+                    ->get()->getRowArray();
+                return [
+                    'grace_until' => $state['grace_until'] ?? $graceSql,
+                    'failure_count' => (int) ($state['failure_count'] ?? 0),
+                    'replayed' => true,
+                ];
+            }
 
             $this->db->query(
                 "INSERT INTO subscription_billing_state
@@ -261,7 +276,7 @@ final class BillingReliabilityService
                 if ((int) $existing['organisation_id'] !== $organisationId
                     || (int) $existing['payment_transaction_id'] !== $paymentTransactionId
                     || $existing['adjustment_type'] !== $type
-                    || bccomp((string) $existing['amount'], $amount, 4) !== 0) {
+                    || $this->amountToUnits((string) $existing['amount']) !== $this->amountToUnits($amount)) {
                     throw new DomainException('The provider adjustment ID was replayed with different payment details.');
                 }
                 return ['created' => false, 'fully_reversed' => $payment['status'] !== 'succeeded'];
@@ -272,7 +287,9 @@ final class BillingReliabilityService
                  FROM payment_adjustments WHERE organisation_id = ? AND payment_transaction_id = ?',
                 [$organisationId, $paymentTransactionId],
             )->getRowArray();
-            if (bccomp(bcadd((string) $totals['adjusted'], $amount, 4), (string) $payment['amount'], 4) > 0) {
+            $adjustedUnits = $this->amountToUnits((string) $totals['adjusted']) + $this->amountToUnits($amount);
+            $paymentUnits = $this->amountToUnits((string) $payment['amount']);
+            if ($adjustedUnits > $paymentUnits) {
                 throw new DomainException('Cumulative refunds and chargebacks cannot exceed the captured payment amount.');
             }
             $this->db->table('payment_adjustments')->insert([
@@ -287,8 +304,7 @@ final class BillingReliabilityService
                 'created_at' => $this->now(),
             ]);
             $adjustmentId = (int) $this->db->insertID();
-            $totals['adjusted'] = bcadd((string) $totals['adjusted'], $amount, 4);
-            $fullyReversed = bccomp($totals['adjusted'], (string) $payment['amount'], 4) === 0;
+            $fullyReversed = $adjustedUnits === $paymentUnits;
             if ($fullyReversed) {
                 $status = $type === 'chargeback' ? 'chargeback' : 'refunded';
                 $this->db->table('payment_transactions')->where('id', $paymentTransactionId)
@@ -422,6 +438,14 @@ final class BillingReliabilityService
         }
     }
 
+    private function amountToUnits(string $amount): int
+    {
+        if (! preg_match('/^(\\d{1,9})(?:\\.(\\d{1,4}))?$/', $amount, $matches)) {
+            throw new DomainException('Payment amounts must be positive decimals with at most four fractional digits.');
+        }
+        return ((int) $matches[1] * 10000) + (int) str_pad($matches[2] ?? '', 4, '0');
+    }
+
     private function appendLifecycleEvent(
         int $organisationId,
         int $subscriptionId,
@@ -429,12 +453,12 @@ final class BillingReliabilityService
         string $eventKey,
         array $payload,
         bool $allowNoSubscription = false,
-    ): void {
+    ): bool {
         if ($subscriptionId < 1 && ! $allowNoSubscription) {
             throw new DomainException('A subscription is required for this lifecycle event.');
         }
         if ($subscriptionId < 1) {
-            return;
+            return true;
         }
         $json = json_encode($payload, JSON_THROW_ON_ERROR);
         $existing = $this->db->table('subscription_lifecycle_events')
@@ -444,7 +468,7 @@ final class BillingReliabilityService
             if ($existing['event_type'] !== $type || $existing['payload_json'] !== $json) {
                 throw new DomainException('The lifecycle event key was reused with different content.');
             }
-            return;
+            return false;
         }
         $now = $this->now();
         $this->db->table('subscription_lifecycle_events')->insert([
@@ -452,6 +476,7 @@ final class BillingReliabilityService
             'event_type' => $type, 'event_key' => $eventKey, 'payload_json' => $json,
             'occurred_at' => $now, 'created_at' => $now,
         ]);
+        return true;
     }
 
     private function lockSubscription(int $organisationId, int $subscriptionId): array
