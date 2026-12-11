@@ -105,6 +105,10 @@ final class PlatformMfaService
 
     public function beginLoginChallenge(int $userId, string $authMethod, string $ipAddress = ''): void
     {
+        if (! is_cli() && session_status() === PHP_SESSION_ACTIVE) {
+            $this->session->regenerate(true);
+        }
+        $this->session->remove(['platform_user_id', 'platform_session_token', self::PENDING_KEY]);
         $this->session->set(self::PENDING_KEY, [
             'user_id' => $userId,
             'auth_method' => $authMethod,
