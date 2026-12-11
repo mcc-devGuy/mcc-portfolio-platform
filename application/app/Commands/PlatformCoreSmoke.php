@@ -91,7 +91,7 @@ final class PlatformCoreSmoke extends BaseCommand
             foreach ($roleRows as $roleRow) {
                 $roleIds[$roleRow['role_key']] = (int) $roleRow['id'];
             }
-            foreach (['partner_admin', 'platform_admin', 'product_manager', 'organisation_owner'] as $requiredRole) {
+            foreach (['partner_admin', 'platform_admin', 'product_manager', 'organisation_owner', 'organisation_member'] as $requiredRole) {
                 if (! isset($roleIds[$requiredRole])) {
                     throw new RuntimeException('Required seeded role is missing: ' . $requiredRole);
                 }
@@ -141,6 +141,14 @@ final class PlatformCoreSmoke extends BaseCommand
             if ($clientMembership === null) {
                 throw new RuntimeException('Client membership is missing.');
             }
+            // Remove the owner's broad permission for this isolated negative
+            // test, then retain only a basic member role.
+            $db->table('membership_roles')->where('membership_id', (int) $clientMembership['id'])->delete();
+            $db->table('membership_roles')->insert([
+                'membership_id' => (int) $clientMembership['id'],
+                'role_id' => $roleIds['organisation_member'],
+                'created_at' => $now,
+            ]);
             $clientContext = $authorisation->resolveTenantContext(
                 $userIds['client'],
                 $organisationIds['client'],
