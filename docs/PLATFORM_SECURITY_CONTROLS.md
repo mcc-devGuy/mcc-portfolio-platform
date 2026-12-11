@@ -11,7 +11,7 @@ The filter is applied to every `workspace/*` route and every `account/*` route, 
 The following routes intentionally remain reachable without an existing McCarney session:
 
 - `/` and the single-segment public page fallback.
-- `/register`, `/login`, `/verify-email`, `/forgot-password`, `/reset-password`.
+- `/register`, `/login`, `/verify-email`, `/forgot-password`, `/reset-password`, `/mfa/challenge`.
 - `POST /auth/external/{provider}` to initiate provider sign-in.
 - `GET /auth/external/{provider}/callback` to complete provider sign-in.
 
@@ -30,6 +30,10 @@ Role scope is enforced by the authorisation service, not merely by the role assi
 - A product grant does not imply organisation-wide client access. A write grant does not imply admin access.
 
 CI's `platform:smoke` test exercises cross-tenant context substitution, misassigned role scopes, valid and expired product roles, product boundaries, partner role requirements, wrong-product denial, access-level limits, grant expiry/revocation, relationship suspension/expiry, and partner/client suspension. These are disposable MySQL integration tests; they do not replace staging tests of every future product data endpoint.
+
+## Multi-factor authentication
+
+Accounts may opt in to RFC 6238 TOTP. Once enabled, password and linked Google/Microsoft sign-ins stop before session creation and require a short-lived second-factor challenge. TOTP secrets are encrypted at rest using a dedicated libsodium secretbox key; recovery codes are persisted only as hashes and are single-use. The service rejects reused TOTP time steps and applies a temporary lock after repeated failures. MFA is not yet mandatory by role: privileged production access must remain blocked until an enforced administrator/support/partner policy is implemented and verified.
 
 ## Response headers
 
