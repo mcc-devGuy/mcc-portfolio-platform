@@ -40,7 +40,7 @@ final class CreateBillingReliabilityLedgers extends Migration
                 KEY idx_provider_event_tenant (organisation_id, payment_transaction_id),
                 CONSTRAINT fk_provider_event_org FOREIGN KEY (organisation_id) REFERENCES organisations(id) ON DELETE RESTRICT,
                 CONSTRAINT fk_provider_event_payment_tenant FOREIGN KEY (payment_transaction_id, organisation_id) REFERENCES payment_transactions(id, organisation_id) ON DELETE RESTRICT,
-                CONSTRAINT chk_provider_event_status CHECK (status IN (\'pending\', \'processing\', \'processed\', \'rejected\', \'failed\'))
+                CONSTRAINT chk_provider_event_status CHECK (status IN (\'pending\', \'processing\', \'processed\', \'rejected\', \'failed\')),
                 CONSTRAINT chk_provider_event_tenant_pair CHECK (
                     (organisation_id IS NULL AND payment_transaction_id IS NULL)
                     OR (organisation_id IS NOT NULL AND payment_transaction_id IS NOT NULL)
