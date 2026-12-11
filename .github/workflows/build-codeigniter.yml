@@ -103,7 +103,7 @@ jobs:
           database.default.port = 3306
           EOF
           php spark migrate
-          php -r '$db = new mysqli("127.0.0.1", "ci", "ci", "mcc_platform_test"); $count = (int) $db->query("SELECT COUNT(*) FROM migrations WHERE version IN (20261211000100, 20261211000200, 20261211000300, 20261211000400, 20261211000500, 20261211000600, 20261211000700)")->fetch_row()[0]; if ($count !== 7) { fwrite(STDERR, "Expected 7 completed migrations, got {$count}\\n"); exit(1); } echo "All six migrations applied to MySQL.\\n";'
+          php -r '$db = new mysqli("127.0.0.1", "ci", "ci", "mcc_platform_test"); $count = (int) $db->query("SELECT COUNT(*) FROM migrations WHERE version IN (20261211000100, 20261211000200, 20261211000300, 20261211000400, 20261211000500, 20261211000600, 20261211000700)")->fetch_row()[0]; if ($count !== 7) { fwrite(STDERR, "Expected 7 completed migrations, got {$count}\\n"); exit(1); } echo "All seven migrations applied to MySQL.\\n";'
           php spark db:seed PlatformReferenceSeeder
           php spark migrate:status
           php app/Tests/Database/TenantIsolationSmoke.php
