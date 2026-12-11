@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\\Database\\Migrations;
+namespace App\Database\Migrations;
 
-use CodeIgniter\\Database\\Migration;
+use CodeIgniter\Database\Migration;
 
 /** Stores append-only internal support notes separately from customer requests. */
 final class CreateSupportCaseInternalNotes extends Migration
