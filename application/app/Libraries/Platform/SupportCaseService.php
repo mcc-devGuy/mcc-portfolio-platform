@@ -99,6 +99,55 @@ final class SupportCaseService
         )->getResultArray();
     }
 
+    /** Internal notes are visible only through the protected support API. */
+    public function listInternalNotes(int $actorId, ?string $sessionToken, int $caseId): array
+    {
+        $this->assertPermission($actorId, $sessionToken, 'support.cases.view');
+        $case = $this->db->table('service_requests')->select('id, organisation_id')->where('id', $caseId)->get()->getRowArray();
+        if ($case === null) {
+            throw new RuntimeException('Support case not found.');
+        }
+        return $this->db->table('support_case_internal_notes n')
+            ->select('n.id, n.body, n.created_at, n.author_user_id, u.display_name AS author_name')
+            ->join('platform_users u', 'u.id = n.author_user_id')
+            ->where('n.service_request_id', $caseId)
+            ->where('n.organisation_id', (int) $case['organisation_id'])
+            ->orderBy('n.created_at', 'ASC')->orderBy('n.id', 'ASC')->get()->getResultArray();
+    }
+
+    /** Append a plain-text, immutable internal note; never copy its content to audit metadata. */
+    public function addInternalNote(int $actorId, ?string $sessionToken, int $caseId, string $body, ?string $ipAddress = null): int
+    {
+        $this->assertPermission($actorId, $sessionToken, 'support.cases.manage');
+        $body = trim($body);
+        $length = mb_strlen($body, 'UTF-8');
+        if ($length < 1 || $length > 4000) {
+            throw new \\InvalidArgumentException('Internal notes must contain between 1 and 4000 characters.');
+        }
+        $this->db->transBegin();
+        try {
+            $case = $this->lockCase($caseId);
+            $now = date('Y-m-d H:i:s');
+            $this->db->table('support_case_internal_notes')->insert([
+                'service_request_id' => $caseId,
+                'organisation_id' => (int) $case['organisation_id'],
+                'author_user_id' => $actorId,
+                'body' => $body,
+                'created_at' => $now,
+            ]);
+            $noteId = (int) $this->db->insertID();
+            $this->writeAudit($actorId, (int) $case['organisation_id'], 'support.case.internal_note_added', $caseId, [
+                'note_id' => $noteId,
+                'character_count' => $length,
+            ], $ipAddress, $now);
+            $this->commitOrFail();
+            return $noteId;
+        } catch (Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
+    }
+
     public function assign(int $actorId, ?string $sessionToken, int $caseId, int $assigneeId, ?string $ipAddress = null): void
     {
         $this->assertPermission($actorId, $sessionToken, 'support.cases.manage');
