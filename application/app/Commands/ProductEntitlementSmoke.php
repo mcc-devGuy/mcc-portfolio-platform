@@ -100,13 +100,13 @@ final class ProductEntitlementSmoke extends BaseCommand
             ]);
 
             $productRows = $db->table('products')->select('id, product_key, status')
-                ->whereIn('product_key', ['fristenpilot', 'e_rechnung'])->get()->getResultArray();
+                ->whereIn('product_key', ['fristenpilot', 'e_rechnung', 'nis2_readiness', 'bfsg'])->get()->getResultArray();
             $products = [];
             foreach ($productRows as $row) {
                 $products[$row['product_key']] = (int) $row['id'];
                 $productStates[$row['product_key']] = $row['status'];
             }
-            if (! isset($products['fristenpilot'], $products['e_rechnung'])) {
+            if (! isset($products['fristenpilot'], $products['e_rechnung'], $products['nis2_readiness'], $products['bfsg'])) {
                 throw new RuntimeException('Expected reference products are missing.');
             }
             foreach ($products as $productId) {
@@ -166,6 +166,20 @@ final class ProductEntitlementSmoke extends BaseCommand
                 'ends_at' => $past,
                 'created_at' => $nowSql,
             ]);
+            foreach (['nis2_readiness' => 'bundle', 'bfsg' => 'subscription'] as $productKey => $sourceType) {
+                $db->table('customer_entitlements')->insert([
+                    'organisation_id' => $orgs['customer'],
+                    'user_id' => null,
+                    'product_id' => $products[$productKey],
+                    'feature_id' => null,
+                    'source_type' => $sourceType,
+                    'source_id' => null,
+                    'status' => 'active',
+                    'starts_at' => $past,
+                    'ends_at' => null,
+                    'created_at' => $nowSql,
+                ]);
+            }
 
             $customerContext = new TenantContext($users['customer'], $orgs['customer']);
             $otherContext = new TenantContext($users['other'], $orgs['other']);
@@ -181,6 +195,12 @@ final class ProductEntitlementSmoke extends BaseCommand
             }
             if (! $service->canAccess($otherContext, 'e_rechnung')) {
                 throw new RuntimeException('An active one-off purchase entitlement was not accepted.');
+            }
+            if (! $service->canAccess($customerContext, 'nis2_readiness')) {
+                throw new RuntimeException('An active bundle entitlement was not accepted.');
+            }
+            if (! $service->canAccess($customerContext, 'bfsg')) {
+                throw new RuntimeException('An active subscription entitlement was not accepted.');
             }
             if ($service->canAccess($customerContext, 'e_rechnung')) {
                 throw new RuntimeException('An entitlement belonging to another organisation leaked across tenants.');
@@ -219,6 +239,16 @@ final class ProductEntitlementSmoke extends BaseCommand
                 'product_id' => $products['fristenpilot'],
                 'created_at' => $nowSql,
             ]);
+            if ($service->canPartnerAccess(
+                $users['partner'],
+                $orgs['partner'],
+                $orgs['customer'],
+                'fristenpilot',
+                $sessionToken,
+            )) {
+                throw new RuntimeException('A partner without an MFA-verified session was granted client product access.');
+            }
+
             $db->table('platform_user_sessions')->insert([
                 'user_id' => $users['partner'],
                 'session_token_hash' => hash('sha256', $sessionToken),
