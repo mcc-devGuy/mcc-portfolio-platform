@@ -26,6 +26,7 @@ $routes->get('account/identities', 'AccountIdentities::index');
 $routes->get('account/notifications', 'AccountNotifications::index');
 $routes->post('account/notifications/preferences', 'AccountNotifications::preferences', ['filter' => 'csrf']);
 $routes->post('account/notifications/(:num)/read', 'AccountNotifications::read/$1', ['filter' => 'csrf']);
+$routes->post('account/notifications/read-all', 'AccountNotifications::readAll', ['filter' => 'csrf']);
 
 // Customer support is protected by the central account authentication filter.
 // It deliberately does not use the privileged support-agent permission chain.
@@ -53,6 +54,7 @@ $routes->get('platform-admin/console', 'PlatformAdminConsole::index');
 // Platform administration API. URI filters enforce authentication, MFA and
 // resource-specific platform permissions; mutations also require CSRF.
 $routes->get('platform-admin/users', 'PlatformAdmin::users');
+$routes->get('platform-admin/organisations', 'PlatformAdmin::organisations');
 $routes->get('platform-admin/organisations', 'PlatformAdmin::organisations');
 $routes->get('platform-admin/roles', 'PlatformAdmin::roles');
 $routes->get('platform-admin/roles/assignments', 'PlatformAdmin::roleAssignments');
