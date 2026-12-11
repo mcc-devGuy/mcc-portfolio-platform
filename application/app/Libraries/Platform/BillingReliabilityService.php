@@ -86,8 +86,8 @@ final class BillingReliabilityService
         return ['id' => (int) $event['id'], 'created' => $created, 'status' => $event['status']];
     }
 
-    /** Atomically claim a pending or failed inbox item for one worker. */
-    public function claimEvent(int $eventId, int $leaseSeconds = 300): bool
+    /** Atomically claim an inbox item and return an unguessable worker token. */
+    public function claimEvent(int $eventId, int $leaseSeconds = 300): ?string
     {
         if ($eventId < 1 || $leaseSeconds < 30 || $leaseSeconds > 3600) {
             throw new DomainException('A valid provider event and a 30–3600 second processing lease are required.');
@@ -95,41 +95,47 @@ final class BillingReliabilityService
         $now = new DateTimeImmutable();
         $nowSql = $now->format('Y-m-d H:i:s');
         $leaseUntil = $now->modify('+' . $leaseSeconds . ' seconds')->format('Y-m-d H:i:s');
+        $token = sprintf('%s-%s-%s-%s-%s',
+            bin2hex(random_bytes(4)), bin2hex(random_bytes(2)),
+            bin2hex(random_bytes(2)), bin2hex(random_bytes(2)), bin2hex(random_bytes(6)),
+        );
         $this->db->query(
             "UPDATE payment_provider_events
              SET status = 'processing', attempt_count = attempt_count + 1,
-                 claimed_at = ?, lease_expires_at = ?, last_error = NULL
+                 claimed_at = ?, lease_expires_at = ?, claim_token = ?, last_error = NULL
              WHERE id = ? AND (
                  status IN ('pending', 'failed')
                  OR (status = 'processing' AND lease_expires_at <= ?)
              )",
-            [$nowSql, $leaseUntil, $eventId, $nowSql],
+            [$nowSql, $leaseUntil, $token, $eventId, $nowSql],
         );
-        return $this->db->affectedRows() === 1;
+        return $this->db->affectedRows() === 1 ? $token : null;
     }
 
-    public function markEventProcessed(int $eventId): void
+    public function markEventProcessed(int $eventId, string $claimToken): void
     {
         $this->db->transBegin();
         try {
             $event = $this->db->query(
-                'SELECT id, status FROM payment_provider_events WHERE id = ? FOR UPDATE',
+                'SELECT id, status, claim_token, lease_expires_at
+                 FROM payment_provider_events WHERE id = ? FOR UPDATE',
                 [$eventId],
             )->getRowArray();
-            if ($event === null) {
-                throw new DomainException('The provider event does not exist.');
+            if ($event === null || ! hash_equals((string) $event['claim_token'], $claimToken)) {
+                throw new DomainException('The provider event claim is not owned by this worker.');
             }
             if ($event['status'] === 'processed') {
                 $this->db->transCommit();
                 return;
             }
-            if ($event['status'] !== 'processing') {
-                throw new DomainException('Only pending or processing provider events can be completed.');
+            if ($event['status'] !== 'processing' || $event['lease_expires_at'] === null
+                || $event['lease_expires_at'] <= $this->now()) {
+                throw new DomainException('The provider event claim has expired or is no longer processing.');
             }
             $this->db->query(
                 "UPDATE payment_provider_events SET status = 'processed',
-                 processed_at = ?, lease_expires_at = NULL, last_error = NULL WHERE id = ?",
-                [$this->now(), $eventId],
+                 processed_at = ?, lease_expires_at = NULL, last_error = NULL WHERE id = ? AND claim_token = ?",
+                [$this->now(), $eventId, $claimToken],
             );
             $this->commit();
         } catch (Throwable $e) {
@@ -138,21 +144,22 @@ final class BillingReliabilityService
         }
     }
 
-    public function markEventFailed(int $eventId, string $reason): void
+    public function markEventFailed(int $eventId, string $claimToken, string $reason): void
     {
-        if ($eventId < 1 || trim($reason) === '') {
-            throw new DomainException('A provider event and failure reason are required.');
+        if ($eventId < 1 || trim($claimToken) === '' || trim($reason) === '') {
+            throw new DomainException('A provider event claim and failure reason are required.');
         }
         $this->db->query(
             "UPDATE payment_provider_events
              SET status = 'failed', lease_expires_at = NULL, last_error = ?
-             WHERE id = ? AND status IN ('pending', 'processing', 'failed')",
-            [mb_substr($reason, 0, 500), $eventId],
+             WHERE id = ? AND status = 'processing' AND claim_token = ?",
+            [mb_substr($reason, 0, 500), $eventId, $claimToken],
         );
         if ($this->db->affectedRows() !== 1) {
             $row = $this->db->table('payment_provider_events')->where('id', $eventId)->get()->getRowArray();
-            if ($row === null || $row['status'] !== 'failed') {
-                throw new DomainException('The provider event cannot be marked failed in its current state.');
+            if ($row === null || $row['status'] !== 'failed'
+                || ! hash_equals((string) $row['claim_token'], $claimToken)) {
+                throw new DomainException('The provider event claim is not owned by this worker.');
             }
         }
     }
