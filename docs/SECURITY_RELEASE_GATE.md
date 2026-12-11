@@ -96,3 +96,15 @@ For each release, retain:
 - outstanding risks with an owner and accepted disposition.
 
 A checklist item may be marked complete only with evidence from the relevant environment. An unverified configuration is not a pass.
+
+
+## Platform privileged-role governance
+
+- Platform-wide roles are stored separately from organisation membership roles in `platform_user_roles`.
+- Grant/revoke operations must go through `PlatformPrivilegedAccessService`; direct writes bypass the MFA and audit policy and are prohibited.
+- The granting actor must be an active platform administrator using the exact current MFA-verified session. The recipient must be active and have MFA enrolled before a platform role is granted.
+- Self-grant is denied. Only platform-scoped roles can be assigned. Revocation of the final active platform administrator is denied.
+- Assignment and revocation events are recorded in `audit_events`.
+- The first platform administrator requires a controlled out-of-band bootstrap after a reviewed production release. Never add a public bootstrap route or seed a production administrator account.
+- Future `platform-admin/*` and `support/*` routes are reserved for central authentication and MFA filters. Each controller must still check its required platform role; an MFA-verified session alone is not authorisation.
+- No production migration, administrator bootstrap, deployment or role assignment is part of this PR.
