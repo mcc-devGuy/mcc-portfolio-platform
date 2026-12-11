@@ -160,11 +160,12 @@ final class SupportCaseSmoke extends BaseCommand
 
             $mismatchedNoteRejected = false;
             try {
-                $db->table('support_case_internal_notes')->insert([
+                $inserted = $db->table('support_case_internal_notes')->insert([
                     'service_request_id' => $caseId, 'organisation_id' => $otherOrgId,
                     'author_user_id' => $ids['agent'], 'body' => 'cross-tenant integrity probe',
                     'created_at' => $now,
                 ]);
+                $mismatchedNoteRejected = $inserted === false;
             } catch (Throwable) {
                 $mismatchedNoteRejected = true;
             }
@@ -175,11 +176,12 @@ final class SupportCaseSmoke extends BaseCommand
 
             $mismatchedAssignmentRejected = false;
             try {
-                $db->table('support_case_assignments')->insert([
+                $inserted = $db->table('support_case_assignments')->insert([
                     'service_request_id' => $caseId, 'organisation_id' => $otherOrgId,
                     'assigned_to_user_id' => $ids['agent'], 'assigned_by_user_id' => $ids['agent'],
                     'assigned_at' => $now, 'unassigned_at' => null,
                 ]);
+                $mismatchedAssignmentRejected = $inserted === false;
             } catch (Throwable) {
                 $mismatchedAssignmentRejected = true;
             }
