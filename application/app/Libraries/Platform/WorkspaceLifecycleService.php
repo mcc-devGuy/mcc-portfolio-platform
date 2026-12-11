@@ -95,13 +95,13 @@ final class WorkspaceLifecycleService
 
             $token = bin2hex(random_bytes(32));
             $this->db->table('organisation_invitations')->insert([
-            'organisation_id' => $organisationId,
-            'invited_email_normalized' => $email,
-            'invited_by_user_id' => $actorUserId,
-            'intended_role_id' => (int) $role['id'],
-            'token_hash' => hash('sha256', $token),
-            'invitation_status' => 'pending',
-            'expires_at' => date('Y-m-d H:i:s', time() + 7 * 86400),
+                'organisation_id' => $organisationId,
+                'invited_email_normalized' => $email,
+                'invited_by_user_id' => $actorUserId,
+                'intended_role_id' => (int) $role['id'],
+                'token_hash' => hash('sha256', $token),
+                'invitation_status' => 'pending',
+                'expires_at' => date('Y-m-d H:i:s', time() + 7 * 86400),
                 'created_at' => $now,
             ]);
 
