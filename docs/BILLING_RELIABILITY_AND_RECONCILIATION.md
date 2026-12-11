@@ -13,7 +13,7 @@ A provider-specific adapter must:
 
 The generic service does not verify signatures. Its `signature_verified_at` argument is an attestation from trusted server-side code, not a cryptographic proof. Never expose this service directly to an unauthenticated route or accept the verification timestamp from a browser. Raw webhook payloads and payment credentials are not stored; only a SHA-256 digest and normalised references are retained.
 
-Provider event IDs are unique per provider. Replaying the same ID with changed event type, payload digest or tenant/payment references is rejected. Processing status and failure attempts remain visible for operational recovery.
+Provider event IDs are unique per provider. Replaying the same ID with changed event type, payload digest or tenant/payment references is rejected. Processing status and failure attempts remain visible for operational recovery. Workers claim items with a bounded lease; only one worker can claim an unexpired item, and an abandoned processing item can be reclaimed after its lease expires.
 
 ## Renewal failure and grace
 
@@ -37,7 +37,7 @@ No unrelated freemium, manual, bundle, or other subscription entitlements are to
 
 ## Tenant and data controls
 
-All state-changing subscription operations lock and scope the subscription by both ID and organisation. Payment adjustments validate the payment's organisation and currency. Provider event references are checked against the exact tenant before persistence. Adjustment amounts use the transaction currency and fixed-precision decimal representation.
+All state-changing subscription operations lock and scope the subscription by both ID and organisation. Payment adjustments validate the payment's organisation and currency. Composite foreign keys enforce that provider-event, adjustment and reconciliation payment references belong to the same organisation recorded on the ledger row. Adjustment amounts use the transaction currency and fixed-precision decimal representation.
 
 No PAN, CVV, bank credentials, access tokens, raw webhook bodies or unnecessary personal data are stored. Provider payload digests support replay/integrity diagnostics without retaining payload contents.
 
