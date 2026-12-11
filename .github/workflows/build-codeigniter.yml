@@ -23,6 +23,7 @@ on:
       - feature/order-entitlement-fulfilment
       - feature/subscription-lifecycle-management
       - feature/billing-reliability-reconciliation
+      - feature/assessment-definition-foundation
   pull_request:
     branches:
       - main
@@ -152,6 +153,7 @@ jobs:
           php spark platform:order-entitlement-smoke
           php spark platform:subscription-lifecycle-smoke
           php spark platform:billing-reliability-smoke
+          php spark platform:assessment-definition-smoke
 
       - name: Record build information
         working-directory: /tmp/mcc-app
