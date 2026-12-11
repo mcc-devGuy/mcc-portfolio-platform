@@ -64,7 +64,7 @@ final class OrderEntitlementFulfilmentService
             }
 
             $items = $this->db->query(
-                'SELECT id, product_id, plan_id, bundle_id, bundle_price_id, entitlement_snapshot_json
+                'SELECT id, product_id, plan_id, bundle_id, plan_price_id, bundle_price_id, entitlement_snapshot_json
                  FROM order_items
                  WHERE organisation_id = ? AND order_id = ?
                  ORDER BY id ASC
@@ -156,14 +156,6 @@ final class OrderEntitlementFulfilmentService
                 throw new DomainException('A bundle order item must reference its price snapshot.');
             }
 
-            $bundle = $this->db->table('product_bundles')
-                ->select('id')
-                ->where('id', (int) $item['bundle_id'])
-                ->get()->getRowArray();
-            if ($bundle === null) {
-                throw new DomainException('The ordered bundle no longer exists.');
-            }
-
             $price = $this->db->table('bundle_prices')
                 ->select('id, bundle_id, billing_interval, valid_from, valid_until')
                 ->where('id', (int) $item['bundle_price_id'])
@@ -218,33 +210,35 @@ final class OrderEntitlementFulfilmentService
         $productId = $item['product_id'] === null ? null : (int) $item['product_id'];
         if ($item['plan_id'] !== null) {
             $plan = $this->db->table('product_plans')
-                ->select('product_id, billing_model, is_active')
+                ->select('product_id')
                 ->where('id', (int) $item['plan_id'])
                 ->get()->getRowArray();
 
-            if ($plan === null || ! $plan['is_active']) {
-                throw new DomainException('The ordered product plan is missing or inactive.');
+            if ($plan === null) {
+                throw new DomainException('The ordered product plan no longer exists.');
             }
             if ($productId !== null && $productId !== (int) $plan['product_id']) {
                 throw new DomainException('The ordered product and plan do not match.');
-            }
-            if ($plan['billing_model'] === 'subscription') {
-                return [];
             }
             if ($item['plan_price_id'] === null) {
                 throw new DomainException('A plan-backed order item must retain its plan price snapshot.');
             }
             if ($item['plan_price_id'] !== null) {
                 $price = $this->db->table('plan_prices')
-                    ->select('id, plan_id, billing_interval, is_active, valid_from, valid_until')
+                    ->select('id, plan_id, billing_interval, valid_from, valid_until')
                     ->where('id', (int) $item['plan_price_id'])
                     ->where('plan_id', (int) $item['plan_id'])
                     ->get()->getRowArray();
-                if ($price === null || $price['billing_interval'] !== 'one_time'
-                    || $orderPlacedAt === null
+                if ($price === null) {
+                    throw new DomainException('The ordered plan price does not match the selected plan.');
+                }
+                if ($price['billing_interval'] !== 'one_time') {
+                    return [];
+                }
+                if ($orderPlacedAt === null
                     || $price['valid_from'] > $orderPlacedAt
                     || ($price['valid_until'] !== null && $price['valid_until'] <= $orderPlacedAt)) {
-                    throw new DomainException('The ordered plan price is invalid for one-time fulfilment.');
+                    throw new DomainException('The ordered plan price was not valid when the order was placed.');
                 }
             }
             $productId = (int) $plan['product_id'];
@@ -252,6 +246,9 @@ final class OrderEntitlementFulfilmentService
 
         if ($productId === null) {
             throw new DomainException('The order item does not identify a product or bundle.');
+        }
+        if ($item['plan_price_id'] !== null) {
+            throw new DomainException('A plan price cannot be attached without its plan.');
         }
 
         return [$productId];
