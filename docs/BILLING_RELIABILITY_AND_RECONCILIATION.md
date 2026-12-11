@@ -13,7 +13,7 @@ A provider-specific adapter must:
 
 The generic service does not verify signatures. Its `signature_verified_at` argument is an attestation from trusted server-side code, not a cryptographic proof. Never expose this service directly to an unauthenticated route or accept the verification timestamp from a browser. Raw webhook payloads and payment credentials are not stored; only a SHA-256 digest and normalised references are retained.
 
-Provider event IDs are unique per provider. Replaying the same ID with changed event type, payload digest or tenant/payment references is rejected. Processing status and failure attempts remain visible for operational recovery. Workers claim items with a bounded lease; only one worker can claim an unexpired item, and an abandoned processing item can be reclaimed after its lease expires.
+Provider event IDs are unique per provider. Replaying the same ID with changed event type, payload digest or tenant/payment references is rejected. Processing status and failure attempts remain visible for operational recovery. Workers claim items with a bounded lease and an unguessable per-claim token; only one worker can claim an unexpired item, completion/failure must present the current token, and an abandoned processing item can be reclaimed after its lease expires.
 
 ## Renewal failure and grace
 
