@@ -142,28 +142,19 @@ final class PlatformMfaService
             return false;
         }
 
-        $secret = $this->decryptSecret((string) $mfa['secret_ciphertext']);
-        $step = $this->matchingStep($secret, $code);
-        $valid = false;
-        if ($step !== null) {
-            $updated = $this->db->table('platform_user_mfa')
-                ->where('user_id', $userId)
-                ->groupStart()->where('last_used_step', null)->orWhere('last_used_step <', $step)->groupEnd()
-                ->update(['last_used_step' => $step, 'failed_attempts' => 0, 'locked_until' => null, 'updated_at' => date('Y-m-d H:i:s')]);
-            $valid = $updated && $this->db->affectedRows() === 1;
-        } else {
-            $normalised = strtoupper(str_replace('-', '', trim($code)));
-            if (preg_match('/^[A-F0-9]{32}$/', $normalised)) {
-                $recovery = implode('-', str_split($normalised, 4));
-                $record = $this->db->table('platform_user_mfa_recovery_codes')
-                    ->where('user_id', $userId)->where('code_hash', hash('sha256', $recovery))
-                    ->where('used_at', null)->get()->getRowArray();
-                if ($record !== null) {
-                    $now = date('Y-m-d H:i:s');
-                    $this->db->table('platform_user_mfa_recovery_codes')->where('id', (int) $record['id'])
-                        ->where('used_at', null)->update(['used_at' => $now]);
-                    $valid = $this->db->affectedRows() === 1;
-                }
+        // Check a high-entropy recovery code before decrypting the TOTP secret.
+        // This keeps account recovery possible if the dedicated encryption key
+        // must be restored or rotated.
+        $valid = $this->consumeRecoveryCode($userId, $code);
+        if (! $valid) {
+            $secret = $this->decryptSecret((string) $mfa['secret_ciphertext']);
+            $step = $this->matchingStep($secret, $code);
+            if ($step !== null) {
+                $updated = $this->db->table('platform_user_mfa')
+                    ->where('user_id', $userId)
+                    ->groupStart()->where('last_used_step', null)->orWhere('last_used_step <', $step)->groupEnd()
+                    ->update(['last_used_step' => $step, 'failed_attempts' => 0, 'locked_until' => null, 'updated_at' => date('Y-m-d H:i:s')]);
+                $valid = $updated && $this->db->affectedRows() === 1;
             }
         }
 
@@ -194,21 +185,10 @@ final class PlatformMfaService
         if ($mfa === null) {
             return false;
         }
-        $secret = $this->decryptSecret((string) $mfa['secret_ciphertext']);
-        $step = $this->matchingStep($secret, $code);
-        $valid = $step !== null;
+        $valid = $this->consumeRecoveryCode($userId, $code);
         if (! $valid) {
-            $normalised = strtoupper(str_replace('-', '', trim($code)));
-            if (preg_match('/^[A-F0-9]{32}$/', $normalised)) {
-                $recovery = implode('-', str_split($normalised, 4));
-                $record = $this->db->table('platform_user_mfa_recovery_codes')->where('user_id', $userId)
-                    ->where('code_hash', hash('sha256', $recovery))->where('used_at', null)->get()->getRowArray();
-                if ($record !== null) {
-                    $this->db->table('platform_user_mfa_recovery_codes')->where('id', (int) $record['id'])
-                        ->where('used_at', null)->update(['used_at' => date('Y-m-d H:i:s')]);
-                    $valid = $this->db->affectedRows() === 1;
-                }
-            }
+            $secret = $this->decryptSecret((string) $mfa['secret_ciphertext']);
+            $valid = $this->matchingStep($secret, $code) !== null;
         }
         if (! $valid) {
             return false;
@@ -222,6 +202,28 @@ final class PlatformMfaService
         }
         $this->db->transCommit();
         return true;
+    }
+
+    private function consumeRecoveryCode(int $userId, string $code): bool
+    {
+        $normalised = strtoupper(str_replace('-', '', trim($code)));
+        if (! preg_match('/^[A-F0-9]{32}$/', $normalised)) {
+            return false;
+        }
+        $recovery = implode('-', str_split($normalised, 4));
+        $record = $this->db->table('platform_user_mfa_recovery_codes')
+            ->where('user_id', $userId)
+            ->where('code_hash', hash('sha256', $recovery))
+            ->where('used_at', null)
+            ->get()->getRowArray();
+        if ($record === null) {
+            return false;
+        }
+        $this->db->table('platform_user_mfa_recovery_codes')
+            ->where('id', (int) $record['id'])
+            ->where('used_at', null)
+            ->update(['used_at' => date('Y-m-d H:i:s')]);
+        return $this->db->affectedRows() === 1;
     }
 
     private function matchingStep(string $secret, string $code): ?int
