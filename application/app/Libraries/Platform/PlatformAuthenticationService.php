@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Libraries\Platform;
 
 use CodeIgniter\Database\BaseConnection;
-use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\Session\Session;
 use RuntimeException;
 
@@ -125,9 +124,11 @@ final class PlatformAuthenticationService
             $this->db->table('platform_users')->where('id', (int) $user['id'])
                 ->update(['password_hash' => password_hash($password, PASSWORD_DEFAULT), 'updated_at' => $now]);
         }
-        // A web request normally starts the session in the framework; CLI smoke tests do not.
-        $this->session->start();
-        $this->session->regenerate(true);
+        // CLI commands deliberately do not start PHP sessions in CodeIgniter.
+        // Keep the session payload testable there, but regenerate IDs on real web requests.
+        if (! is_cli() && session_status() === PHP_SESSION_ACTIVE) {
+            $this->session->regenerate(true);
+        }
         $this->session->set('platform_user_id', (int) $user['id']);
         $this->db->table('platform_users')->where('id', (int) $user['id'])
             ->update(['last_login_at' => $now, 'updated_at' => $now]);
@@ -179,7 +180,7 @@ final class PlatformAuthenticationService
             $this->db->table('user_password_reset_tokens')->where('user_id', (int) $record['user_id'])
                 ->where('used_at', null)->update(['used_at' => $now]);
             $this->db->transCommit();
-            $this->session->destroy();
+            $this->destroySession();
             return true;
         } catch (\Throwable $e) {
             $this->db->transRollback();
@@ -189,6 +190,20 @@ final class PlatformAuthenticationService
 
     public function logout(): void
     {
+        $this->destroySession();
+    }
+
+    /**
+     * Clear authentication state without invoking PHP's session API in CLI.
+     * CodeIgniter intentionally declines to start sessions for CLI commands.
+     */
+    private function destroySession(): void
+    {
+        if (is_cli()) {
+            $_SESSION = [];
+            return;
+        }
+
         $this->session->destroy();
     }
 
