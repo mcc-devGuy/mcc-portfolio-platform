@@ -98,10 +98,12 @@ final class PlatformWorkspaceSmoke extends BaseCommand
         } finally {
             if ($organisationIds !== []) {
                 $db->table('organisation_invitations')->whereIn('organisation_id', array_values($organisationIds))->delete();
-                $db->table('membership_roles')->whereIn('membership_id', function ($builder) use ($organisationIds) {
-                    $builder->select('id')->from('organisation_memberships')
-                        ->whereIn('organisation_id', array_values($organisationIds));
-                })->delete();
+                $membershipRows = $db->table('organisation_memberships')->select('id')
+                    ->whereIn('organisation_id', array_values($organisationIds))->get()->getResultArray();
+                $membershipIds = array_map(static fn (array $row): int => (int) $row['id'], $membershipRows);
+                if ($membershipIds !== []) {
+                    $db->table('membership_roles')->whereIn('membership_id', $membershipIds)->delete();
+                }
                 $db->table('organisation_memberships')->whereIn('organisation_id', array_values($organisationIds))->delete();
                 $db->table('organisations')->whereIn('id', array_values($organisationIds))->delete();
             }
