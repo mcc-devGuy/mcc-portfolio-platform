@@ -153,6 +153,12 @@ final class BillingReliabilitySmoke extends BaseCommand
             if ($retryClaim === null) {
                 throw new RuntimeException('A failed provider event could not be reclaimed for retry.');
             }
+            try {
+                $billing->markEventFailed($failedEvent['id'], $firstFailureClaim, 'Stale worker attempt');
+                throw new RuntimeException('A worker with an expired claim token changed the event state.');
+            } catch (DomainException) {
+                // Expected stale-worker denial.
+            }
             $billing->markEventFailed($failedEvent['id'], $retryClaim, 'Simulated retry failure');
             $failedEventState = $db->table('payment_provider_events')->where('id', $failedEvent['id'])->get()->getRowArray();
             if ($failedEventState['status'] !== 'failed' || (int) $failedEventState['attempt_count'] !== 2) {
