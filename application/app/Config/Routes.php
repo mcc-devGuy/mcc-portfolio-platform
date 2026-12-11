@@ -33,8 +33,6 @@ $routes->get('platform-admin/roles/assignments', 'PlatformAdmin::roleAssignments
 $routes->get('platform-admin/audit', 'PlatformAdmin::audit');
 $routes->post('platform-admin/roles/assign', 'PlatformAdmin::assignRole', ['filter' => 'csrf']);
 $routes->post('platform-admin/roles/revoke', 'PlatformAdmin::revokeRole', ['filter' => 'csrf']);
-
-$routes->get('account/identities', 'AccountIdentities::index');
 $routes->get('account/sessions', 'AccountSessions::index');
 $routes->get('account/mfa', 'AccountMfa::index');
 $routes->post('account/mfa/setup', 'AccountMfa::setup', ['filter' => 'csrf']);
