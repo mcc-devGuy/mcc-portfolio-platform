@@ -85,14 +85,16 @@ final class WorkspaceLifecycleService
         }
 
         $now = date('Y-m-d H:i:s');
-        $this->db->table('organisation_invitations')
-            ->where('organisation_id', $organisationId)
-            ->where('invited_email_normalized', $email)
-            ->where('invitation_status', 'pending')
-            ->update(['invitation_status' => 'revoked', 'revoked_at' => $now]);
+        $this->db->transBegin();
+        try {
+            $this->db->table('organisation_invitations')
+                ->where('organisation_id', $organisationId)
+                ->where('invited_email_normalized', $email)
+                ->where('invitation_status', 'pending')
+                ->update(['invitation_status' => 'revoked', 'revoked_at' => $now]);
 
-        $token = bin2hex(random_bytes(32));
-        $this->db->table('organisation_invitations')->insert([
+            $token = bin2hex(random_bytes(32));
+            $this->db->table('organisation_invitations')->insert([
             'organisation_id' => $organisationId,
             'invited_email_normalized' => $email,
             'invited_by_user_id' => $actorUserId,
@@ -100,14 +102,18 @@ final class WorkspaceLifecycleService
             'token_hash' => hash('sha256', $token),
             'invitation_status' => 'pending',
             'expires_at' => date('Y-m-d H:i:s', time() + 7 * 86400),
-            'created_at' => $now,
-        ]);
+                'created_at' => $now,
+            ]);
 
-        if ($this->db->transStatus() === false) {
-            throw new RuntimeException('The invitation could not be created.');
+            if ($this->db->transStatus() === false) {
+                throw new RuntimeException('The invitation could not be created.');
+            }
+            $this->db->transCommit();
+            return $token;
+        } catch (Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
         }
-
-        return $token;
     }
 
     public function acceptInvitation(int $userId, string $token): bool
