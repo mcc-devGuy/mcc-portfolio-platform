@@ -86,6 +86,21 @@ final class BillingReliabilityService
         return ['id' => (int) $event['id'], 'created' => $created, 'status' => $event['status']];
     }
 
+    /** Atomically claim a pending or failed inbox item for one worker. */
+    public function claimEvent(int $eventId): bool
+    {
+        if ($eventId < 1) {
+            throw new DomainException('A valid provider event is required.');
+        }
+        $this->db->query(
+            "UPDATE payment_provider_events
+             SET status = 'processing', attempt_count = attempt_count + 1, last_error = NULL
+             WHERE id = ? AND status IN ('pending', 'failed')",
+            [$eventId],
+        );
+        return $this->db->affectedRows() === 1;
+    }
+
     public function markEventProcessed(int $eventId): void
     {
         $this->db->transBegin();
@@ -101,12 +116,12 @@ final class BillingReliabilityService
                 $this->db->transCommit();
                 return;
             }
-            if (! in_array($event['status'], ['pending', 'processing'], true)) {
+            if ($event['status'] !== 'processing') {
                 throw new DomainException('Only pending or processing provider events can be completed.');
             }
             $this->db->query(
                 "UPDATE payment_provider_events SET status = 'processed',
-                 processed_at = ?, attempt_count = attempt_count + 1, last_error = NULL WHERE id = ?",
+                 processed_at = ?, last_error = NULL WHERE id = ?",
                 [$this->now(), $eventId],
             );
             $this->commit();
@@ -123,7 +138,7 @@ final class BillingReliabilityService
         }
         $this->db->query(
             "UPDATE payment_provider_events
-             SET status = 'failed', attempt_count = attempt_count + 1, last_error = ?
+             SET status = 'failed', last_error = ?
              WHERE id = ? AND status IN ('pending', 'processing', 'failed')",
             [mb_substr($reason, 0, 500), $eventId],
         );
