@@ -17,7 +17,7 @@ All state-changing routes use the CodeIgniter CSRF filter. Passwords are stored 
 
 Before enabling these endpoints on a public host:
 
-1. Serve the application exclusively over HTTPS. The repository now supplies a dedicated `Config\\Cookie`, `Config\\Session` and `Config\\Security` configuration: Secure cookies, host-only scope (empty cookie domain), HttpOnly, SameSite=Lax, a dedicated `mcc_session` cookie name, and session-based CSRF. Verify the actual `Set-Cookie` header and CSRF rejection behaviour on the HTTPS staging host; do not broaden cookie scope to `.mc-carney.com`.
+1. Serve the application exclusively over HTTPS. The repository now supplies a dedicated `Config\\Cookie`, `Config\\Session` and `Config\\Security` configuration: Secure cookies, host-only scope (empty cookie domain), HttpOnly, SameSite=Lax, a dedicated `__Host-mcc_session` cookie name, and session-based CSRF. Verify the actual `Set-Cookie` header and CSRF rejection behaviour on the HTTPS staging host; do not broaden cookie scope to `.mc-carney.com`.
 2. Configure a verified sender address and authenticated SMTP transport through environment-backed CodeIgniter email settings. Never commit SMTP credentials.
 3. Set a strong, private `encryption.key` and keep application secrets outside the repository.
 4. Configure the correct canonical `app.baseURL`; verification and reset links are built from it.
