@@ -154,7 +154,7 @@
             agentsLoaded = true;
             document.querySelector('.support-assign').hidden = false;
             noteForm.hidden = false;
-            replyForm.hidden = false;
+            replyForm.hidden = currentCase.request_status === 'closed';
         } catch (error) {
             document.querySelector('.support-assign').hidden = true;
             noteForm.hidden = true;
