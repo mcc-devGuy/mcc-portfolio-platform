@@ -171,6 +171,7 @@ final class OidcProviderClient
         $this->assertTrustedHttpsUrl((string) $this->config['discovery_url']);
         $response = $this->http->get($this->config['discovery_url'], [
             'timeout' => 12,
+            'allow_redirects' => false,
             'headers' => ['Accept' => 'application/json'],
         ]);
         if ($response->getStatusCode() !== 200) {
