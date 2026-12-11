@@ -24,6 +24,13 @@ $routes->match(['get', 'post'], 'workspace/invitation/accept', 'Workspace::accep
 
 $routes->get('account/identities', 'AccountIdentities::index');
 
+// Protected support queue. Every request is checked by auth, MFA and the
+// support-specific permission map; mutations additionally require CSRF.
+$routes->get('support/cases', 'SupportCases::index');
+$routes->get('support/cases/(:num)', 'SupportCases::show/$1');
+$routes->post('support/cases/(:num)/assign', 'SupportCases::assign/$1', ['filter' => 'csrf']);
+$routes->post('support/cases/(:num)/status', 'SupportCases::status/$1', ['filter' => 'csrf']);
+
 // The console is a protected browser page; its API calls are independently
 // checked against the permission assigned to each resource.
 $routes->get('platform-admin/console', 'PlatformAdminConsole::index');
