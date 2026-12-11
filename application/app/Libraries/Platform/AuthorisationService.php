@@ -119,7 +119,12 @@ final class AuthorisationService
         int $clientOrganisationId,
         ?int $productId = null,
         string $requiredAccessLevel = 'read',
+        ?string $sessionToken = null,
     ): bool {
+        if (! $this->hasMfaVerifiedSession($partnerUserId, $sessionToken)) {
+            return false;
+        }
+
         $levels = ['read' => 1, 'write' => 2, 'admin' => 3];
         if (! isset($levels[$requiredAccessLevel])) {
             return false;
@@ -221,12 +226,33 @@ final class AuthorisationService
         return false;
     }
 
+    /** Partner access is bound to the exact current session, not merely an MFA-enabled account. */
+    private function hasMfaVerifiedSession(int $userId, ?string $sessionToken): bool
+    {
+        if ($userId < 1 || ! is_string($sessionToken) || ! preg_match('/^[a-f0-9]{64}$/', $sessionToken)) {
+            return false;
+        }
+
+        return $this->db->table('platform_user_sessions s')
+            ->join('platform_users u', 'u.id = s.user_id')
+            ->where('s.user_id', $userId)
+            ->where('s.session_token_hash', hash('sha256', $sessionToken))
+            ->where('s.mfa_verified', 1)
+            ->where('s.revoked_at', null)
+            ->where('s.expires_at >', date('Y-m-d H:i:s'))
+            ->where('s.session_version = u.session_version', null, false)
+            ->where('u.account_status', 'active')
+            ->where('u.deleted_at', null)
+            ->countAllResults() === 1;
+    }
+
     public function assertClientAccess(
         int $partnerUserId,
         int $partnerOrganisationId,
         int $clientOrganisationId,
         ?int $productId = null,
         string $requiredAccessLevel = 'read',
+        ?string $sessionToken = null,
     ): void {
         if (! $this->canAccessClientOrganisation(
             $partnerUserId,
@@ -234,6 +260,7 @@ final class AuthorisationService
             $clientOrganisationId,
             $productId,
             $requiredAccessLevel,
+            $sessionToken,
         )) {
             throw new PlatformAccessDenied('No active partner grant permits this client access.');
         }
