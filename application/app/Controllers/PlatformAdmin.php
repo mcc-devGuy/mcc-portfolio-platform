@@ -84,6 +84,23 @@ final class PlatformAdmin extends BaseController
         }
     }
 
+    public function roleAssignments(): ResponseInterface
+    {
+        if ($this->request->getMethod(true) !== 'GET') {
+            return $this->json(['error' => 'method_not_allowed'], 405);
+        }
+        $userId = filter_var($this->request->getGet('user_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($userId === false) {
+            return $this->json(['error' => 'invalid_request'], 400);
+        }
+        try {
+            return $this->json(['items' => (new PlatformAdministrationService(db_connect()))->listRoleAssignments((int) $userId)]);
+        } catch (Throwable $e) {
+            log_message('error', 'Platform role assignment query failed: {message}', ['message' => $e->getMessage()]);
+            return $this->json(['error' => 'internal_error'], 500);
+        }
+    }
+
     public function audit(): ResponseInterface
     {
         if ($this->request->getMethod(true) !== 'GET') {
