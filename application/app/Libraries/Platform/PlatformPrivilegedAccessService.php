@@ -113,6 +113,7 @@ final class PlatformPrivilegedAccessService
                 'assigned_at' => $now,
                 'revoked_at' => null,
             ]);
+            $this->invalidateUserSessions($targetUserId, $now);
             $this->writeAudit($actorUserId, 'platform.role.assigned', $targetUserId, [
                 'role_key' => $role['role_key'],
                 'target_user_id' => $targetUserId,
@@ -167,6 +168,7 @@ final class PlatformPrivilegedAccessService
             $now = date('Y-m-d H:i:s');
             $this->db->table('platform_user_roles')->where('id', (int) $assignment['id'])
                 ->where('revoked_at', null)->update(['revoked_at' => $now]);
+            $this->invalidateUserSessions($targetUserId, $now);
             $this->writeAudit($actorUserId, 'platform.role.revoked', $targetUserId, [
                 'role_key' => $role['role_key'],
                 'target_user_id' => $targetUserId,
@@ -179,6 +181,16 @@ final class PlatformPrivilegedAccessService
             $this->db->transRollback();
             throw $e;
         }
+    }
+
+    /** Force a fresh sign-in after a privileged role change so stale sessions cannot inherit it. */
+    private function invalidateUserSessions(int $userId, string $now): void
+    {
+        $this->db->table('platform_users')->where('id', $userId)
+            ->set('session_version', 'session_version + 1', false)
+            ->update(['updated_at' => $now]);
+        $this->db->table('platform_user_sessions')->where('user_id', $userId)
+            ->where('revoked_at', null)->update(['revoked_at' => $now]);
     }
 
     private function lockPlatformAdministratorRole(): void
