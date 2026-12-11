@@ -19,6 +19,7 @@ final class PlatformRoleAuthorizationFilter implements FilterInterface
 {
     private const RESOURCE_PERMISSIONS = [
         'platform-admin' => [
+            'console' => 'platform.users.manage',
             'roles' => 'platform.roles.manage',
             'users' => 'platform.users.manage',
             'organisations' => 'platform.organisations.view',
