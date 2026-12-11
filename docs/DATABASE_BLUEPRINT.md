@@ -75,6 +75,12 @@ Migrations are additive and ordered by timestamp:
    - Service requests and engagements.
    - Consent, audit, notifications, retention policies and deletion requests.
 
+4. 20261211000400_CreatePlatformAuthentication.php
+   - Email-verification token records and login-attempt throttling.
+
+5. 20261211000500_EnsureOrganisationInvitations.php
+   - Reconciles the organisation invitation table if it is absent from an installation where the foundation migration was already recorded. This is non-destructive on rollback.
+
 The reference seeder is PlatformReferenceSeeder. It inserts German and English locales, EU country and currency reference data, Germany and EU jurisdiction records, the initial product catalogue and baseline role/permission definitions. Product entries are seeded as planned; seeding does not publish or activate a product.
 
 ## 4. Tenant isolation rules
@@ -183,7 +189,7 @@ This catalogue does not prescribe release order. Product activation requires a r
 ## 10. Validation and rollout
 
 1. Run the GitHub Actions build and syntax checks for every migration and seeder.
-2. The CI workflow applies all migrations and the reference seeder against a disposable MySQL 8.4 service, then runs a tenant-isolation smoke test. This verifies DDL execution and selected cross-tenant constraints; it is not a substitute for full application-level authorisation tests.
+2. The CI workflow applies all five migrations and the reference seeder against a disposable MySQL 8.4 service, then runs a tenant-isolation smoke test. This verifies DDL execution and selected cross-tenant constraints; it is not a substitute for full application-level authorisation tests.
 3. Review the generated schema and indexes, especially composite tenant foreign keys.
 4. Run migrations and seeder only in a disposable development/staging database first.
 5. Verify tenant-isolation tests with at least two unrelated organisations and one partner with a limited client grant.

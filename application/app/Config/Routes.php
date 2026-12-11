@@ -12,4 +12,9 @@ $routes->get('verify-email', 'Auth::verifyEmail');
 $routes->match(['get', 'post'], 'forgot-password', 'Auth::forgotPassword', ['filter' => 'csrf']);
 $routes->match(['get', 'post'], 'reset-password', 'Auth::resetPassword', ['filter' => 'csrf']);
 
+$routes->match(['get', 'post'], 'workspace/personal', 'Workspace::personal', ['filter' => 'csrf']);
+$routes->match(['get', 'post'], 'workspace/business', 'Workspace::business', ['filter' => 'csrf']);
+$routes->match(['get', 'post'], 'workspace/invite', 'Workspace::invite', ['filter' => 'csrf']);
+$routes->match(['get', 'post'], 'workspace/invitation/accept', 'Workspace::acceptInvitation', ['filter' => 'csrf']);
+
 $routes->get('(:segment)', 'Home::index/$1');
