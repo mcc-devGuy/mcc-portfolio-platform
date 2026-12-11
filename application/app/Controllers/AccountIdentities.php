@@ -49,6 +49,9 @@ final class AccountIdentities extends BaseController
 
     public function connect(string $provider)
     {
+        if ($this->request->getMethod(true) !== 'POST') {
+            return $this->response->setStatusCode(405);
+        }
         $userId = $this->auth()->authenticatedUserId();
         if ($userId === null) {
             return redirect()->to('/login');
