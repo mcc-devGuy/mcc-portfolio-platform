@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Libraries\Platform\CustomerSupportService;
 use App\Libraries\Platform\PlatformAuthenticationService;
+use App\Libraries\Platform\PlatformNotificationService;
 use App\Libraries\Platform\PlatformAccessDenied;
 use InvalidArgumentException;
 use RuntimeException;
@@ -38,6 +39,7 @@ final class CustomerSupport extends BaseController
             'error' => null,
             'createdReference' => filter_var($this->request->getGet('created'), FILTER_VALIDATE_INT) ?: null,
             'locale' => $this->request->getLocale(),
+            'notificationUnreadCount' => (new PlatformNotificationService(db_connect()))->listForUser($userId, 1)['unread_count'],
         ];
 
         $requestId = filter_var($this->request->getGet('request'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -105,6 +107,7 @@ final class CustomerSupport extends BaseController
                     : 'Please check the request type and description. The description must contain between 10 and 5,000 characters.',
                 'createdReference' => null,
                 'locale' => $this->request->getLocale(),
+                'notificationUnreadCount' => (new PlatformNotificationService(db_connect()))->listForUser($userId, 1)['unread_count'],
             ];
             return view('customer/support', $data);
         } catch (PlatformAccessDenied) {
