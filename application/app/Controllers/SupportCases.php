@@ -90,6 +90,49 @@ final class SupportCases extends BaseController
         }
     }
 
+    public function notes(int $caseId): ResponseInterface
+    {
+        [$actorId, $token] = $this->actor();
+        if ($actorId === null || $token === null) {
+            return $this->json(['error' => 'forbidden'], 403);
+        }
+        try {
+            return $this->json(['items' => $this->service()->listInternalNotes($actorId, $token, $caseId)]);
+        } catch (PlatformAccessDenied) {
+            return $this->json(['error' => 'forbidden'], 403);
+        } catch (RuntimeException) {
+            return $this->json(['error' => 'not_found'], 404);
+        } catch (Throwable $e) {
+            log_message('error', 'Support internal note listing failed: {message}', ['message' => $e->getMessage()]);
+            return $this->json(['error' => 'internal_error'], 500);
+        }
+    }
+
+    public function addNote(int $caseId): ResponseInterface
+    {
+        [$actorId, $token] = $this->actor();
+        if ($actorId === null || $token === null) {
+            return $this->json(['error' => 'forbidden'], 403);
+        }
+        try {
+            $body = $this->request->getPost('body');
+            if (! is_string($body)) {
+                return $this->json(['error' => 'invalid_note'], 400);
+            }
+            $noteId = $this->service()->addInternalNote($actorId, $token, $caseId, $body, $this->request->getIPAddress());
+            return $this->json(['status' => 'created', 'note_id' => $noteId], 201);
+        } catch (PlatformAccessDenied) {
+            return $this->json(['error' => 'forbidden'], 403);
+        } catch (InvalidArgumentException) {
+            return $this->json(['error' => 'invalid_note'], 400);
+        } catch (RuntimeException) {
+            return $this->json(['error' => 'not_found'], 404);
+        } catch (Throwable $e) {
+            log_message('error', 'Support internal note creation failed: {message}', ['message' => $e->getMessage()]);
+            return $this->json(['error' => 'internal_error'], 500);
+        }
+    }
+
     public function assign(int $caseId): ResponseInterface
     {
         return $this->mutate($caseId, 'assign');
