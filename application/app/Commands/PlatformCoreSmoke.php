@@ -133,15 +133,27 @@ final class PlatformCoreSmoke extends BaseCommand
 
             // An organisation role incorrectly placed in the product-role table
             // must not grant organisation-level authority within that product.
+            $clientMembership = $db->table('organisation_memberships')
+                ->select('id')
+                ->where('user_id', $userIds['client'])
+                ->where('organisation_id', $organisationIds['client'])
+                ->get()->getRowArray();
+            if ($clientMembership === null) {
+                throw new RuntimeException('Client membership is missing.');
+            }
+            $clientContext = $authorisation->resolveTenantContext(
+                $userIds['client'],
+                $organisationIds['client'],
+            );
             $db->table('membership_product_roles')->insert([
-                'membership_id' => $membershipId,
+                'membership_id' => (int) $clientMembership['id'],
                 'product_id' => $productId,
                 'role_id' => $roleIds['organisation_owner'],
                 'starts_at' => $now,
                 'expires_at' => null,
                 'created_at' => $now,
             ]);
-            if ($authorisation->hasPermission($context, 'organisation.manage', $productId)) {
+            if ($authorisation->hasPermission($clientContext, 'organisation.manage', $productId)) {
                 throw new RuntimeException('An organisation-scoped role assigned as a product role granted organisation authority.');
             }
 
