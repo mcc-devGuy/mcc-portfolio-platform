@@ -31,7 +31,9 @@ A successful CI build is necessary but is not sufficient. CI uses disposable ser
 - [ ] Email verification and password-reset links are HTTPS, single-use and expiring; mail delivery has monitoring, retry and resend procedures.
 - [ ] Email verification links require an explicit CSRF-protected POST confirmation; a GET by an email security scanner must not activate an account.
 - [ ] Add upstream rate limiting/WAF protection and review the current database login lockout against denial-of-service risks.
-- [ ] Define MFA/passkey requirements for administrators, support staff and professional partners before granting privileged production access.
+- [ ] Verify TOTP enrolment, encrypted secret storage, sign-in challenge enforcement for both password and Google/Microsoft OIDC, time-step replay rejection, failed-attempt lockout and single-use recovery codes.
+- [ ] MFA is currently opt-in. Before granting production administrator, support or partner privileges, make MFA mandatory through an enforced role/permission policy; do not treat availability of the setting as mandatory coverage.
+- [ ] Define passkey requirements and recovery/support procedures before enabling privileged production access.
 
 ## 3. Tenant, partner and data isolation
 
