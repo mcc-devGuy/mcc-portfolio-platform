@@ -191,6 +191,7 @@ final class SupportCaseService
                 'created_at' => $now,
             ]);
             $messageId = (int) $this->db->insertID();
+            (new PlatformNotificationService($this->db))->notifySupportReply((int) $case['requested_by_user_id'], $caseId, $messageId, $now);
             if (in_array($case['request_status'], ['new', 'open', 'resolved'], true)) {
                 $this->db->table('service_requests')->where('id', $caseId)
                     ->where('organisation_id', (int) $case['organisation_id'])
@@ -291,7 +292,7 @@ final class SupportCaseService
     private function lockCase(int $caseId): array
     {
         $case = $this->db->query(
-            'SELECT id, organisation_id, request_status FROM service_requests WHERE id = ? FOR UPDATE',
+            'SELECT id, organisation_id, requested_by_user_id, request_status FROM service_requests WHERE id = ? FOR UPDATE',
             [$caseId],
         )->getRowArray();
         if ($case === null) {
