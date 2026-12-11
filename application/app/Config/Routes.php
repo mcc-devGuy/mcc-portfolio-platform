@@ -23,6 +23,17 @@ $routes->match(['get', 'post'], 'workspace/invite', 'Workspace::invite', ['filte
 $routes->match(['get', 'post'], 'workspace/invitation/accept', 'Workspace::acceptInvitation', ['filter' => 'csrf']);
 
 $routes->get('account/identities', 'AccountIdentities::index');
+
+// Platform administration API. URI filters enforce authentication, MFA and
+// resource-specific platform permissions; mutations also require CSRF.
+$routes->get('platform-admin/users', 'PlatformAdmin::users');
+$routes->get('platform-admin/organisations', 'PlatformAdmin::organisations');
+$routes->get('platform-admin/roles', 'PlatformAdmin::roles');
+$routes->get('platform-admin/audit', 'PlatformAdmin::audit');
+$routes->post('platform-admin/roles/assign', 'PlatformAdmin::assignRole', ['filter' => 'csrf']);
+$routes->post('platform-admin/roles/revoke', 'PlatformAdmin::revokeRole', ['filter' => 'csrf']);
+
+$routes->get('account/identities', 'AccountIdentities::index');
 $routes->get('account/sessions', 'AccountSessions::index');
 $routes->get('account/mfa', 'AccountMfa::index');
 $routes->post('account/mfa/setup', 'AccountMfa::setup', ['filter' => 'csrf']);
