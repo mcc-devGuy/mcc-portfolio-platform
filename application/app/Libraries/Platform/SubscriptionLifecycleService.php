@@ -48,9 +48,9 @@ final class SubscriptionLifecycleService
                 || (bool) $subscription['cancel_at_period_end']) {
                 throw new DomainException('This subscription cannot receive another billing period.');
             }
+            $periodStartValue = $periodStart->format('Y-m-d H:i:s');
             if ($subscription['current_period_end'] !== null
-                && $payloadPeriodStart = $periodStart->format('Y-m-d H:i:s')
-                && $payloadPeriodStart < $subscription['current_period_end']) {
+                && $periodStartValue < $subscription['current_period_end']) {
                 throw new DomainException('A new paid period cannot overlap the current subscription period.');
             }
 
@@ -75,7 +75,7 @@ final class SubscriptionLifecycleService
 
             $payload = [
                 'payment_transaction_id' => $paymentTransactionId,
-                'period_start' => $periodStart->format('Y-m-d H:i:s'),
+                'period_start' => $periodStartValue,
                 'period_end' => $periodEnd->format('Y-m-d H:i:s'),
             ];
             if (! $this->appendEvent($organisationId, $subscriptionId, 'period_paid', $eventKey, $payload)) {
