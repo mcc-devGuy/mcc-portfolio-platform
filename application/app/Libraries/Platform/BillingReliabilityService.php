@@ -152,8 +152,8 @@ final class BillingReliabilityService
         $this->db->query(
             "UPDATE payment_provider_events
              SET status = 'failed', lease_expires_at = NULL, last_error = ?
-             WHERE id = ? AND status = 'processing' AND claim_token = ?",
-            [mb_substr($reason, 0, 500), $eventId, $claimToken],
+             WHERE id = ? AND status = 'processing' AND claim_token = ? AND lease_expires_at > ?",
+            [mb_substr($reason, 0, 500), $eventId, $claimToken, $this->now()],
         );
         if ($this->db->affectedRows() !== 1) {
             $row = $this->db->table('payment_provider_events')->where('id', $eventId)->get()->getRowArray();
@@ -251,9 +251,9 @@ final class BillingReliabilityService
                    ON p.id = e.source_id AND p.organisation_id = e.organisation_id
                  SET e.ends_at = ?
                  WHERE p.organisation_id = ? AND p.subscription_id = ?
-                   AND p.status = 'active' AND e.source_type = 'subscription_period'
-                   AND e.status = 'active'",
-                [$graceSql, $organisationId, $subscriptionId],
+                   AND p.status = 'active' AND p.period_end = ?
+                   AND e.source_type = 'subscription_period' AND e.status = 'active'",
+                [$graceSql, $organisationId, $subscriptionId, $subscription['current_period_end']],
             );
 
             return ['grace_until' => $graceSql, 'failure_count' => (int) $this->db->table('subscription_billing_state')
@@ -298,13 +298,14 @@ final class BillingReliabilityService
                  SET e.status = 'revoked',
                      e.ends_at = CASE WHEN e.ends_at IS NULL OR e.ends_at > ? THEN ? ELSE e.ends_at END
                  WHERE p.organisation_id = ? AND p.subscription_id = ?
-                   AND p.status = 'active' AND e.source_type = 'subscription_period'
-                   AND e.status = 'active'",
-                [$effectiveAt, $effectiveAt, $organisationId, $subscriptionId],
+                   AND p.status = 'active' AND p.period_end = ?
+                   AND e.source_type = 'subscription_period' AND e.status = 'active'",
+                [$effectiveAt, $effectiveAt, $organisationId, $subscriptionId, $subscription['current_period_end']],
             );
             $this->db->table('subscription_periods')
                 ->where('organisation_id', $organisationId)
                 ->where('subscription_id', $subscriptionId)
+                ->where('period_end', $subscription['current_period_end'])
                 ->where('status', 'active')->update(['status' => 'ended']);
             $this->db->query(
                 "UPDATE subscriptions SET status = 'expired', updated_at = ?
