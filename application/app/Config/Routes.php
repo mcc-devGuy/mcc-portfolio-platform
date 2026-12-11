@@ -30,6 +30,8 @@ $routes->get('support/console', 'SupportConsole::index');
 $routes->get('support/agents', 'SupportCases::agents');
 $routes->get('support/cases', 'SupportCases::index');
 $routes->get('support/cases/(:num)', 'SupportCases::show/$1');
+$routes->get('support/cases/(:num)/notes', 'SupportCases::notes/$1');
+$routes->post('support/cases/(:num)/notes', 'SupportCases::addNote/$1', ['filter' => 'csrf']);
 $routes->post('support/cases/(:num)/assign', 'SupportCases::assign/$1', ['filter' => 'csrf']);
 $routes->post('support/cases/(:num)/status', 'SupportCases::status/$1', ['filter' => 'csrf']);
 
