@@ -178,7 +178,7 @@ class PlatformReferenceSeeder extends Seeder
             'course.enrol', 'course.manage', 'service.request',
             'service.manage', 'audit.view', 'retention.manage',
             'data.deletion.manage',
-            'platform.roles.manage', 'platform.users.manage', 'platform.products.manage',
+            'platform.roles.manage', 'platform.users.manage', 'platform.organisations.view', 'platform.products.manage',
             'platform.audit.view', 'platform.settings.manage',
             'support.cases.view', 'support.cases.manage', 'support.accounts.assist', 'support.audit.view',
         ];
