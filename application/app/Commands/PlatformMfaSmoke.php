@@ -77,6 +77,14 @@ final class PlatformMfaSmoke extends BaseCommand
             if (! $auth->login($email, 'Correct-Horse-Battery-42!', '127.0.0.1') || ! $mfa->hasPendingLoginChallenge()) {
                 throw new RuntimeException('Third password sign-in did not require MFA.');
             }
+            if (! $mfa->completeLoginChallenge($recoveryCodes[0]) || $auth->authenticatedUserId() !== $userId) {
+                throw new RuntimeException('A valid one-time recovery code was not accepted.');
+            }
+
+            $auth->logout();
+            if (! $auth->login($email, 'Correct-Horse-Battery-42!', '127.0.0.1') || ! $mfa->hasPendingLoginChallenge()) {
+                throw new RuntimeException('Fourth password sign-in did not require MFA.');
+            }
             if ($mfa->completeLoginChallenge($recoveryCodes[0])) {
                 throw new RuntimeException('A consumed recovery code was accepted a second time.');
             }
