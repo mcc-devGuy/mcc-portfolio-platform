@@ -28,7 +28,7 @@ Before enabling these endpoints on a public host:
 
 - The service creates a platform account only. It does not silently create an organisation or grant memberships; workspace provisioning remains a separate authenticated action.
 - Social login, MFA, passkeys, trusted-device handling and account linking are not exposed yet.
-- The next increment adds explicit personal/business workspace onboarding and organisation invitation issuance/acceptance. Invitations are bound to a normalised email address, expire after seven days, are single-use, and cannot grant the organisation-owner role.
+- Personal and business workspace onboarding and organisation invitation issuance/acceptance are implemented in the workspace lifecycle layer. Invitations are bound to a normalised email address, expire after seven days, are single-use, and cannot grant the organisation-owner role.
 - Rate limiting is a database-backed baseline, not a distributed edge/WAF defence. Production should add upstream throttling and review lockout policy to avoid denial-of-service against a targeted account.
 - Password reset invalidates the current browser session. A session-version mechanism is still needed to revoke all other active sessions.
 - Email delivery failures are not exposed to the visitor; production needs a monitored mail queue/retry path and a resend-verification flow.
