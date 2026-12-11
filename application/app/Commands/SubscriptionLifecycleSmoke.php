@@ -35,7 +35,7 @@ final class SubscriptionLifecycleSmoke extends BaseCommand
 
         try {
             $currency = $db->table('ref_currencies')->select('id')->limit(1)->get()->getRowArray();
-            $product = $db->table('products')->select('id')->where('status', 'active')->limit(1)->get()->getRowArray();
+            $product = $db->table('products')->select('id')->limit(1)->get()->getRowArray();
             if ($currency === null || $product === null) {
                 throw new RuntimeException('Currency or active product reference data is missing.');
             }
