@@ -15,12 +15,13 @@ final class CreatePlatformUserRoles extends Migration
             'id' => ['type' => 'BIGINT', 'unsigned' => true, 'auto_increment' => true],
             'user_id' => ['type' => 'BIGINT', 'unsigned' => true],
             'role_id' => ['type' => 'BIGINT', 'unsigned' => true],
+            'assignment_key' => ['type' => 'CHAR', 'constraint' => 32],
             'assigned_by_user_id' => ['type' => 'BIGINT', 'unsigned' => true, 'null' => true],
             'assigned_at' => ['type' => 'DATETIME'],
             'revoked_at' => ['type' => 'DATETIME', 'null' => true],
         ]);
         $this->forge->addKey('id', true);
-        $this->forge->addKey(['user_id', 'role_id', 'assigned_at'], false, true);
+        $this->forge->addKey('assignment_key', false, true);
         $this->forge->addKey(['user_id', 'revoked_at']);
         $this->forge->addKey(['role_id', 'revoked_at']);
         $this->forge->addForeignKey('user_id', 'platform_users', 'id', 'CASCADE', 'CASCADE');
