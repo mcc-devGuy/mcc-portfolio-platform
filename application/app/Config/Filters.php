@@ -4,6 +4,7 @@ namespace Config;
 
 use App\Filters\PlatformAuthFilter;
 use App\Filters\PlatformSecurityHeaders;
+use App\Filters\PlatformPrivilegedMfaFilter;
 use CodeIgniter\Config\Filters as BaseFilters;
 use CodeIgniter\Filters\Cors;
 use CodeIgniter\Filters\CSRF;
@@ -29,6 +30,7 @@ class Filters extends BaseFilters
         'performance' => PerformanceMetrics::class,
         'platformAuth' => PlatformAuthFilter::class,
         'platformSecurityHeaders' => PlatformSecurityHeaders::class,
+        'platformPrivilegedMfa' => PlatformPrivilegedMfaFilter::class,
     ];
 
     public array $required = [
@@ -54,7 +56,10 @@ class Filters extends BaseFilters
 
     public array $filters = [
         'platformAuth' => [
-            'before' => ['account/*', 'workspace/*'],
+            'before' => ['account/*', 'workspace/*', 'platform-admin/*', 'support/*'],
+        ],
+        'platformPrivilegedMfa' => [
+            'before' => ['platform-admin/*', 'support/*'],
         ],
     ];
 }

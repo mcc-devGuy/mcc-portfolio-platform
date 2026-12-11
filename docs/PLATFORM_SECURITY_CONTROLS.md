@@ -37,7 +37,9 @@ Accounts may opt in to RFC 6238 TOTP. Once enabled, password and linked Google/M
 
 Each server-side session now records its own `mfa_verified` assurance flag. It is set only when the TOTP or one-time recovery challenge succeeds; password-only sessions remain false. Partner-to-client authorisation requires the exact session token and verifies that the corresponding session is active, unrevoked, unexpired, current for the user's session version, and MFA-verified. An MFA-enabled account on a different device does not satisfy this check. All partner product endpoints must pass the current session token to `canAccessClientOrganisation()` / `assertClientAccess()`; omitting it fails closed.
 
-There are not yet platform-administration or support-management routes, nor a general role-assignment workflow. Their creation must include an explicit MFA-verified-session gate and target-account MFA enrolment policy before privileged roles are assignable. This increment does not claim that those future controls already exist.
+Platform-wide roles are stored separately from tenant membership roles in `platform_user_roles`. `PlatformPrivilegedAccessService` is the only supported assignment path: the actor must hold an active `platform_admin` assignment and use an active, unrevoked, unexpired MFA-verified session; the recipient must have an active account and completed MFA enrolment; self-granting is denied. Only roles with `scope_type=platform` can be assigned through this service. Assignments and revocations are written to `audit_events`.
+
+The service prevents revoking the final active `platform_admin`. The first administrator still requires a controlled, out-of-band bootstrap after deployment; do not expose a self-service bootstrap endpoint. The `platformPrivilegedMfa` filter is registered for future `platform-admin/*` and `support/*` routes, alongside central authentication. These prefixes are reserved; no administration or support controllers/routes are exposed by this increment. Any future controller must additionally check the relevant platform role server-side, not rely on the MFA filter alone.
 
 ## Response headers
 
