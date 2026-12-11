@@ -191,7 +191,9 @@ final class OidcProviderClient
         $host = strtolower((string) ($parts['host'] ?? ''));
         $trusted = $this->config['trusted_hosts'] ?? [];
         if (($parts['scheme'] ?? '') !== 'https' || $host === ''
-            || ! in_array($host, $trusted, true) || isset($parts['user']) || isset($parts['pass'])) {
+            || ! in_array($host, $trusted, true)
+            || (isset($parts['port']) && (int) $parts['port'] !== 443)
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])) {
             throw new RuntimeException('The identity provider returned an untrusted endpoint.');
         }
     }
