@@ -35,6 +35,8 @@ final class SupportCaseSmoke extends BaseCommand
             if (PlatformRoleAuthorizationFilter::resolvePermission('/support/cases', 'GET') !== 'support.cases.view'
                 || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/12', 'GET') !== 'support.cases.view'
                 || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/12/status', 'POST') !== 'support.cases.manage'
+                || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/12/notes', 'GET') !== 'support.cases.view'
+                || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/12/notes', 'POST') !== 'support.cases.manage'
                 || PlatformRoleAuthorizationFilter::resolvePermission('/support/unknown', 'GET') !== null) {
                 throw new RuntimeException('Support route permission mapping is not specific or default-deny.');
             }
@@ -111,6 +113,23 @@ final class SupportCaseSmoke extends BaseCommand
                 throw new RuntimeException('The support case detail did not return the service-request description.');
             }
 
+            $noteId = $service->addInternalNote($ids['agent'], $token, $caseId, 'Internal handover note ' . $suffix, '127.0.0.1');
+            $notes = $service->listInternalNotes($ids['agent'], $token, $caseId);
+            if (count($notes) !== 1 || (int) $notes[0]['id'] !== $noteId
+                || ! str_contains((string) $notes[0]['body'], $suffix)
+                || (int) $notes[0]['author_user_id'] !== $ids['agent']) {
+                throw new RuntimeException('The internal support note was not stored and returned with its author metadata.');
+            }
+            if (array_key_exists('internal_notes', $detail) || array_key_exists('notes', $detail)) {
+                throw new RuntimeException('Internal notes leaked into the ordinary case detail payload.');
+            }
+            try {
+                $service->addInternalNote($ids['agent'], $token, $caseId, '   ', '127.0.0.1');
+                throw new RuntimeException('An empty internal note was accepted.');
+            } catch (\InvalidArgumentException) {
+                // Empty notes are rejected before a database write.
+            }
+
             $service->assign($ids['agent'], $token, $caseId, $ids['agent'], '127.0.0.1');
             $activeAssignment = $db->table('support_case_assignments')
                 ->where('service_request_id', $caseId)->where('unassigned_at', null)->get()->getRowArray();
@@ -132,7 +151,7 @@ final class SupportCaseSmoke extends BaseCommand
             $auditCount = $db->table('audit_events')->where('organisation_id', $orgId)
                 ->where('subject_type', 'service_request')->where('subject_id', (string) $caseId)
                 ->countAllResults();
-            if ($auditCount !== 5) {
+            if ($auditCount !== 6) {
                 throw new RuntimeException('Support assignment and status changes were not all audited.');
             }
 
@@ -142,6 +161,7 @@ final class SupportCaseSmoke extends BaseCommand
             throw $e;
         } finally {
             if ($caseId > 0) {
+                $db->table('support_case_internal_notes')->where('service_request_id', $caseId)->delete();
                 $db->table('support_case_assignments')->where('service_request_id', $caseId)->delete();
                 $db->table('audit_events')->where('subject_type', 'service_request')->where('subject_id', (string) $caseId)->delete();
                 $db->table('service_requests')->where('id', $caseId)->delete();
