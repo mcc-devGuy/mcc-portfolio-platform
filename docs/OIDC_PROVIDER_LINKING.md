@@ -16,10 +16,14 @@ Configure values only in the server environment (or the hosting provider's secre
 | `MCC_OIDC_MICROSOFT_CLIENT_ID` | Entra application client ID |
 | `MCC_OIDC_MICROSOFT_CLIENT_SECRET` | Entra client secret |
 
-The redirect URIs registered with each provider must exactly match the configured canonical `app.baseURL`:
+The redirect URIs registered with each provider must exactly match the configured canonical `app.baseURL`. Both account linking and external sign-in use separate callback paths, so register both:
 
-- `/account/identities/google/callback`
-- `/account/identities/microsoft/callback`
+| Provider | Account linking | External sign-in |
+|---|---|---|
+| Google | `/account/identities/google/callback` | `/auth/external/google/callback` |
+| Microsoft | `/account/identities/microsoft/callback` | `/auth/external/microsoft/callback` |
+
+For the proposed canonical platform host, these become full HTTPS URLs under `https://apps.mc-carney.com`. Verify `app.baseURL` and the routes in the deployed release before registering them.
 
 Use HTTPS and the canonical production hostname. Do not commit credentials to Git, put them in the database, or expose them to browser JavaScript. Keep the Entra application single-tenant unless a separately reviewed multi-tenant issuer policy is implemented.
 
