@@ -5,6 +5,7 @@ namespace Config;
 use App\Filters\PlatformAuthFilter;
 use App\Filters\PlatformSecurityHeaders;
 use App\Filters\PlatformPrivilegedMfaFilter;
+use App\Filters\PlatformRoleAuthorizationFilter;
 use CodeIgniter\Config\Filters as BaseFilters;
 use CodeIgniter\Filters\Cors;
 use CodeIgniter\Filters\CSRF;
@@ -31,6 +32,7 @@ class Filters extends BaseFilters
         'platformAuth' => PlatformAuthFilter::class,
         'platformSecurityHeaders' => PlatformSecurityHeaders::class,
         'platformPrivilegedMfa' => PlatformPrivilegedMfaFilter::class,
+        'platformRoleAuthorization' => PlatformRoleAuthorizationFilter::class,
     ];
 
     public array $required = [
@@ -59,6 +61,9 @@ class Filters extends BaseFilters
             'before' => ['account/*', 'workspace/*', 'platform-admin/*', 'support/*'],
         ],
         'platformPrivilegedMfa' => [
+            'before' => ['platform-admin/*', 'support/*'],
+        ],
+        'platformRoleAuthorization' => [
             'before' => ['platform-admin/*', 'support/*'],
         ],
     ];
