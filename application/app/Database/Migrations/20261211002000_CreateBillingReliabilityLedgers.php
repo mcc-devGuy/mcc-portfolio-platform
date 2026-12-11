@@ -12,6 +12,11 @@ final class CreateBillingReliabilityLedgers extends Migration
     public function up()
     {
         $this->db->query(
+            'ALTER TABLE payment_transactions
+             ADD UNIQUE KEY uq_payment_transaction_tenant (id, organisation_id)'
+        );
+
+        $this->db->query(
             'CREATE TABLE payment_provider_events (
                 id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
                 provider VARCHAR(40) NOT NULL,
@@ -31,7 +36,7 @@ final class CreateBillingReliabilityLedgers extends Migration
                 KEY idx_provider_event_queue (status, received_at, id),
                 KEY idx_provider_event_tenant (organisation_id, payment_transaction_id),
                 CONSTRAINT fk_provider_event_org FOREIGN KEY (organisation_id) REFERENCES organisations(id) ON DELETE RESTRICT,
-                CONSTRAINT fk_provider_event_payment FOREIGN KEY (payment_transaction_id) REFERENCES payment_transactions(id) ON DELETE RESTRICT,
+                CONSTRAINT fk_provider_event_payment_tenant FOREIGN KEY (payment_transaction_id, organisation_id) REFERENCES payment_transactions(id, organisation_id) ON DELETE RESTRICT,
                 CONSTRAINT chk_provider_event_status CHECK (status IN (\'pending\', \'processing\', \'processed\', \'rejected\', \'failed\'))
             ) ENGINE=InnoDB'
         );
@@ -72,7 +77,7 @@ final class CreateBillingReliabilityLedgers extends Migration
                 UNIQUE KEY uq_provider_adjustment (provider, provider_adjustment_id),
                 KEY idx_payment_adjustment_tenant (organisation_id, payment_transaction_id),
                 CONSTRAINT fk_payment_adjustment_org FOREIGN KEY (organisation_id) REFERENCES organisations(id) ON DELETE RESTRICT,
-                CONSTRAINT fk_payment_adjustment_payment FOREIGN KEY (payment_transaction_id) REFERENCES payment_transactions(id) ON DELETE RESTRICT,
+                CONSTRAINT fk_payment_adjustment_payment_tenant FOREIGN KEY (payment_transaction_id, organisation_id) REFERENCES payment_transactions(id, organisation_id) ON DELETE RESTRICT,
                 CONSTRAINT fk_payment_adjustment_currency FOREIGN KEY (currency_id) REFERENCES ref_currencies(id) ON DELETE RESTRICT,
                 CONSTRAINT chk_payment_adjustment_type CHECK (adjustment_type IN (\'refund\', \'chargeback\')),
                 CONSTRAINT chk_payment_adjustment_amount CHECK (amount > 0)
@@ -97,7 +102,7 @@ final class CreateBillingReliabilityLedgers extends Migration
                 KEY idx_billing_reconciliation_open (organisation_id, status, last_detected_at),
                 CONSTRAINT fk_billing_recon_org FOREIGN KEY (organisation_id) REFERENCES organisations(id) ON DELETE RESTRICT,
                 CONSTRAINT fk_billing_recon_subscription FOREIGN KEY (subscription_id, organisation_id) REFERENCES subscriptions(id, organisation_id) ON DELETE RESTRICT,
-                CONSTRAINT fk_billing_recon_payment FOREIGN KEY (payment_transaction_id) REFERENCES payment_transactions(id) ON DELETE RESTRICT
+                CONSTRAINT fk_billing_recon_payment_tenant FOREIGN KEY (payment_transaction_id, organisation_id) REFERENCES payment_transactions(id, organisation_id) ON DELETE RESTRICT
             ) ENGINE=InnoDB'
         );
     }
@@ -108,5 +113,6 @@ final class CreateBillingReliabilityLedgers extends Migration
         $this->db->query('DROP TABLE IF EXISTS payment_adjustments');
         $this->db->query('DROP TABLE IF EXISTS subscription_billing_state');
         $this->db->query('DROP TABLE IF EXISTS payment_provider_events');
+        $this->db->query('ALTER TABLE payment_transactions DROP INDEX uq_payment_transaction_tenant');
     }
 }
