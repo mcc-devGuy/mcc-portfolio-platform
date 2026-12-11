@@ -63,6 +63,57 @@ final class PlatformPrivilegedAccessService
     }
 
     /**
+     * Checks a platform permission using the exact current MFA-verified session.
+     * Permissions are resolved only through active platform-scoped role assignments.
+     */
+    public function hasPlatformPermission(int $userId, ?string $sessionToken, string $permissionKey): bool
+    {
+        if (! preg_match('/^[a-z][a-z0-9]*(?:[._][a-z0-9]+)+$/', $permissionKey)
+            || ! $this->hasPrivilegedSession($userId, $sessionToken)) {
+            return false;
+        }
+
+        return $this->db->query(
+            'SELECT 1
+             FROM platform_user_roles pur
+             INNER JOIN access_roles r ON r.id = pur.role_id
+             INNER JOIN role_permissions rp ON rp.role_id = r.id
+             INNER JOIN access_permissions p ON p.id = rp.permission_id
+             INNER JOIN platform_users u ON u.id = pur.user_id
+             WHERE pur.user_id = ? AND pur.revoked_at IS NULL
+               AND r.scope_type = ? AND p.permission_key = ?
+               AND u.account_status = ? AND u.deleted_at IS NULL
+             LIMIT 1',
+            [$userId, 'platform', $permissionKey, 'active'],
+        )->getRowArray() !== null;
+    }
+
+    public function assertPlatformPermission(int $userId, ?string $sessionToken, string $permissionKey): void
+    {
+        if (! $this->hasPlatformPermission($userId, $sessionToken, $permissionKey)) {
+            throw new PlatformAccessDenied('The current MFA-verified session does not hold the required platform permission.');
+        }
+    }
+
+    public function hasPlatformRole(int $userId, string $roleKey): bool
+    {
+        if ($userId < 1 || $roleKey === '') {
+            return false;
+        }
+
+        return $this->db->table('platform_user_roles pur')
+            ->join('access_roles r', 'r.id = pur.role_id')
+            ->join('platform_users u', 'u.id = pur.user_id')
+            ->where('pur.user_id', $userId)
+            ->where('pur.revoked_at', null)
+            ->where('r.role_key', $roleKey)
+            ->where('r.scope_type', 'platform')
+            ->where('u.account_status', 'active')
+            ->where('u.deleted_at', null)
+            ->countAllResults() > 0;
+    }
+
+    /**
      * Assign a platform-scoped role. The actor must be an MFA-verified
      * platform administrator and the recipient must already have MFA enabled.
      */
