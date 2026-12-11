@@ -50,6 +50,9 @@ final class AuthorisationService
         // Revalidate the selected organisation; TenantContext is not an auth token.
         $this->resolveTenantContext($context->userId, $context->organisationId);
 
+        // Only organisation and partner roles belong in the membership-wide
+        // assignment table. Platform and product roles must never inherit
+        // organisation-wide authority through an accidental assignment.
         $baseRole = $this->db->table('organisation_memberships m')
             ->select('p.id')
             ->join('membership_roles mr', 'mr.membership_id = m.id')
@@ -59,6 +62,7 @@ final class AuthorisationService
             ->where('m.user_id', $context->userId)
             ->where('m.organisation_id', $context->organisationId)
             ->where('m.membership_status', 'active')
+            ->whereIn('r.scope_type', ['organisation', 'partner'])
             ->where('p.permission_key', $permissionKey)
             ->get()->getRowArray();
 
@@ -70,6 +74,8 @@ final class AuthorisationService
             return false;
         }
 
+        // Product assignments accept only product-scoped roles, and the
+        // product identifier is mandatory for this permission path.
         $productRole = $this->db->table('organisation_memberships m')
             ->select('p.id')
             ->join('membership_product_roles mpr', 'mpr.membership_id = m.id')
@@ -79,6 +85,7 @@ final class AuthorisationService
             ->where('m.user_id', $context->userId)
             ->where('m.organisation_id', $context->organisationId)
             ->where('m.membership_status', 'active')
+            ->where('r.scope_type', 'product')
             ->where('mpr.product_id', $productId)
             ->where('mpr.starts_at <=', date('Y-m-d H:i:s'))
             ->groupStart()
@@ -135,18 +142,21 @@ final class AuthorisationService
             return false;
         }
 
-        // A grant does not bypass the partner employee's own role permissions.
+        // A grant does not bypass the partner employee's own partner-scoped
+        // role permissions. Platform or product roles cannot substitute.
         $partnerPermission = $requiredAccessLevel === 'read'
             ? 'partner.client.view'
             : 'partner.assessment.manage';
         $hasPartnerRolePermission = $this->db->table('organisation_memberships m')
             ->select('p.id')
             ->join('membership_roles mr', 'mr.membership_id = m.id')
-            ->join('role_permissions rp', 'rp.role_id = mr.role_id')
+            ->join('access_roles r', 'r.id = mr.role_id')
+            ->join('role_permissions rp', 'rp.role_id = r.id')
             ->join('access_permissions p', 'p.id = rp.permission_id')
             ->where('m.user_id', $partnerUserId)
             ->where('m.organisation_id', $partnerOrganisationId)
             ->where('m.membership_status', 'active')
+            ->where('r.scope_type', 'partner')
             ->where('p.permission_key', $partnerPermission)
             ->get()->getRowArray();
 
