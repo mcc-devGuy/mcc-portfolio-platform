@@ -12,6 +12,7 @@ final class PlatformAuthenticationService
 {
     private const MAX_ATTEMPTS = 8;
     private const LOCK_MINUTES = 15;
+    private const SESSION_LIFETIME_DAYS = 30;
 
     public function __construct(
         private readonly BaseConnection $db,
@@ -123,7 +124,7 @@ final class PlatformAuthenticationService
             $this->db->table('platform_users')->where('id', (int) $user['id'])
                 ->update(['password_hash' => password_hash($password, PASSWORD_DEFAULT), 'updated_at' => $now]);
         }
-        $this->establishSession((int) $user['id'], $now);
+        $this->establishSession((int) $user['id'], $now, 'password', $ipAddress);
         return true;
     }
 
@@ -131,7 +132,7 @@ final class PlatformAuthenticationService
      * Establish a session for an active account resolved from a validated
      * provider+subject pair. This method never accepts an email address.
      */
-    public function loginWithPlatformUserId(int $userId): bool
+    public function loginWithPlatformUserId(int $userId, string $authMethod = 'external'): bool
     {
         $now = date('Y-m-d H:i:s');
         $user = $this->db->table('platform_users')->select('id')
@@ -140,19 +141,115 @@ final class PlatformAuthenticationService
         if ($user === null) {
             return false;
         }
-        $this->establishSession($userId, $now);
+        $this->establishSession($userId, $now, $authMethod);
         return true;
     }
 
-    private function establishSession(int $userId, string $now): void
+    private function establishSession(int $userId, string $now, string $authMethod = 'password', string $ipAddress = ''): void
     {
-        // CLI commands deliberately do not start PHP sessions in CodeIgniter.
+        if (! preg_match('/^[a-z0-9._-]{2,40}$/', $authMethod)) {
+            throw new \\InvalidArgumentException('Invalid authentication method.');
+        }
         if (! is_cli() && session_status() === PHP_SESSION_ACTIVE) {
             $this->session->regenerate(true);
         }
-        $this->session->set('platform_user_id', $userId);
+        $user = $this->db->table('platform_users')->select('session_version')
+            ->where('id', $userId)->where('account_status', 'active')->where('deleted_at', null)
+            ->get()->getRowArray();
+        if ($user === null) {
+            throw new RuntimeException('An active platform account is required.');
+        }
+
+        $sessionToken = bin2hex(random_bytes(32));
+        $userAgent = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+        $this->db->table('platform_user_sessions')->insert([
+            'user_id' => $userId,
+            'session_token_hash' => hash('sha256', $sessionToken),
+            'session_version' => (int) $user['session_version'],
+            'auth_method' => $authMethod,
+            'ip_hash' => $ipAddress !== '' ? hash('sha256', $ipAddress) : null,
+            'user_agent_hash' => $userAgent !== '' ? hash('sha256', $userAgent) : null,
+            'created_at' => $now,
+            'last_seen_at' => $now,
+            'expires_at' => date('Y-m-d H:i:s', time() + self::SESSION_LIFETIME_DAYS * 86400),
+            'revoked_at' => null,
+        ]);
+        if ($this->db->transStatus() === false) {
+            throw new RuntimeException('The authenticated session could not be recorded.');
+        }
+        $this->session->set([
+            'platform_user_id' => $userId,
+            'platform_session_token' => $sessionToken,
+        ]);
         $this->db->table('platform_users')->where('id', $userId)
             ->update(['last_login_at' => $now, 'updated_at' => $now]);
+    }
+
+    /** @return list<array{id:int,auth_method:string,created_at:string,last_seen_at:string,expires_at:string,is_current:bool}> */
+    public function listSessions(int $userId): array
+    {
+        $currentToken = $this->session->get('platform_session_token');
+        $currentHash = is_string($currentToken) ? hash('sha256', $currentToken) : '';
+        $rows = $this->db->table('platform_user_sessions')
+            ->select('id, session_token_hash, auth_method, created_at, last_seen_at, expires_at')
+            ->where('user_id', $userId)->where('revoked_at', null)
+            ->where('expires_at >', date('Y-m-d H:i:s'))
+            ->orderBy('last_seen_at', 'DESC')->get()->getResultArray();
+
+        return array_map(static fn (array $row): array => [
+            'id' => (int) $row['id'],
+            'auth_method' => (string) $row['auth_method'],
+            'created_at' => (string) $row['created_at'],
+            'last_seen_at' => (string) $row['last_seen_at'],
+            'expires_at' => (string) $row['expires_at'],
+            'is_current' => $currentHash !== '' && hash_equals($currentHash, (string) $row['session_token_hash']),
+        ], $rows);
+    }
+
+    public function revokeSession(int $userId, int $sessionId): bool
+    {
+        $row = $this->db->table('platform_user_sessions')->select('session_token_hash')
+            ->where('id', $sessionId)->where('user_id', $userId)
+            ->where('revoked_at', null)->get()->getRowArray();
+        if ($row === null) {
+            return false;
+        }
+        $this->db->table('platform_user_sessions')->where('id', $sessionId)
+            ->where('user_id', $userId)->update(['revoked_at' => date('Y-m-d H:i:s')]);
+        $currentToken = $this->session->get('platform_session_token');
+        if (is_string($currentToken) && hash_equals((string) $row['session_token_hash'], hash('sha256', $currentToken))) {
+            $this->session->remove(['platform_user_id', 'platform_session_token']);
+        }
+        return $this->db->transStatus() !== false;
+    }
+
+    public function revokeOtherSessions(int $userId): void
+    {
+        $currentToken = $this->session->get('platform_session_token');
+        if (! is_string($currentToken) || $currentToken === '') {
+            throw new RuntimeException('The current authenticated session cannot be identified.');
+        }
+        $this->db->table('platform_user_sessions')
+            ->where('user_id', $userId)->where('revoked_at', null)
+            ->where('session_token_hash !=', hash('sha256', $currentToken))
+            ->update(['revoked_at' => date('Y-m-d H:i:s')]);
+    }
+
+    public function revokeAllSessions(int $userId): void
+    {
+        $now = date('Y-m-d H:i:s');
+        $this->db->transBegin();
+        $this->db->table('platform_user_sessions')->where('user_id', $userId)
+            ->where('revoked_at', null)->update(['revoked_at' => $now]);
+        $this->db->table('platform_users')->where('id', $userId)
+            ->set('session_version', 'session_version + 1', false)
+            ->update(['updated_at' => $now]);
+        if ($this->db->transStatus() === false) {
+            $this->db->transRollback();
+            throw new RuntimeException('All sessions could not be revoked.');
+        }
+        $this->db->transCommit();
+        $this->session->remove(['platform_user_id', 'platform_session_token']);
     }
 
     public function requestPasswordReset(string $email): string
@@ -199,6 +296,10 @@ final class PlatformAuthenticationService
                 ]);
             $this->db->table('user_password_reset_tokens')->where('user_id', (int) $record['user_id'])
                 ->where('used_at', null)->update(['used_at' => $now]);
+            $this->db->table('platform_user_sessions')->where('user_id', (int) $record['user_id'])
+                ->where('revoked_at', null)->update(['revoked_at' => $now]);
+            $this->db->table('platform_users')->where('id', (int) $record['user_id'])
+                ->set('session_version', 'session_version + 1', false)->update(['updated_at' => $now]);
             $this->db->transCommit();
             $this->destroySession();
             return true;
@@ -215,6 +316,15 @@ final class PlatformAuthenticationService
 
     private function destroySession(): void
     {
+        $token = $this->session->get('platform_session_token');
+        $userId = $this->session->get('platform_user_id');
+        if (is_string($token) && is_int($userId)) {
+            $this->db->table('platform_user_sessions')
+                ->where('user_id', $userId)
+                ->where('session_token_hash', hash('sha256', $token))
+                ->where('revoked_at', null)
+                ->update(['revoked_at' => date('Y-m-d H:i:s')]);
+        }
         if (is_cli()) {
             $_SESSION = [];
             return;
@@ -228,12 +338,27 @@ final class PlatformAuthenticationService
         if (! is_int($id) || $id < 1) {
             return null;
         }
-        $user = $this->db->table('platform_users')->select('id')->where('id', $id)
-            ->where('account_status', 'active')->where('deleted_at', null)->get()->getRowArray();
-        if ($user === null) {
+        $token = $this->session->get('platform_session_token');
+        if (! is_string($token) || $token === '') {
             $this->session->remove('platform_user_id');
             return null;
         }
+        $now = date('Y-m-d H:i:s');
+        $row = $this->db->query(
+            'SELECT s.id FROM platform_user_sessions s
+             INNER JOIN platform_users u ON u.id = s.user_id
+             WHERE s.user_id = ? AND s.session_token_hash = ?
+               AND s.revoked_at IS NULL AND s.expires_at > ?
+               AND s.session_version = u.session_version
+               AND u.account_status = ? AND u.deleted_at IS NULL',
+            [$id, hash('sha256', $token), $now, 'active'],
+        )->getRowArray();
+        if ($row === null) {
+            $this->session->remove(['platform_user_id', 'platform_session_token']);
+            return null;
+        }
+        $this->db->table('platform_user_sessions')->where('id', (int) $row['id'])
+            ->update(['last_seen_at' => $now]);
         return $id;
     }
 
