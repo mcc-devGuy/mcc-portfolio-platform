@@ -16,7 +16,7 @@ final class Auth extends BaseController
 
     public function register()
     {
-        if ($this->request->getMethod() !== 'POST') {
+        if ($this->request->getMethod(true) !== 'POST') {
             return view('auth/register');
         }
         $rules = [
@@ -58,7 +58,7 @@ final class Auth extends BaseController
 
     public function login()
     {
-        if ($this->request->getMethod() !== 'POST') {
+        if ($this->request->getMethod(true) !== 'POST') {
             return view('auth/login');
         }
         $email = (string) $this->request->getPost('email');
@@ -71,7 +71,7 @@ final class Auth extends BaseController
 
     public function logout()
     {
-        if ($this->request->getMethod() !== 'POST') {
+        if ($this->request->getMethod(true) !== 'POST') {
             return $this->response->setStatusCode(405);
         }
         $this->auth()->logout();
@@ -80,7 +80,7 @@ final class Auth extends BaseController
 
     public function forgotPassword()
     {
-        if ($this->request->getMethod() !== 'POST') {
+        if ($this->request->getMethod(true) !== 'POST') {
             return view('auth/forgot_password');
         }
         $email = (string) $this->request->getPost('email');
@@ -95,7 +95,7 @@ final class Auth extends BaseController
 
     public function resetPassword()
     {
-        if ($this->request->getMethod() !== 'POST') {
+        if ($this->request->getMethod(true) !== 'POST') {
             return view('auth/reset_password', ['token' => (string) $this->request->getGet('token')]);
         }
         $token = (string) $this->request->getPost('token');
