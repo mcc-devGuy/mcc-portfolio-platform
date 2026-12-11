@@ -87,6 +87,19 @@ final class CustomerSupportSmoke extends BaseCommand
                 || ! str_contains((string) $messages[0]['body'], $suffix)) {
                 throw new RuntimeException('The customer conversation did not return the owner’s public message.');
             }
+            $db->table('support_case_internal_notes')->insert([
+                'service_request_id' => $id,
+                'organisation_id' => $orgIds['owner'],
+                'author_user_id' => $userIds['owner'],
+                'body' => 'PRIVATE INTERNAL NOTE MUST NOT APPEAR ' . $suffix,
+                'created_at' => $now,
+            ]);
+            $messagesAfterInternalNote = $service->listMyMessages($userIds['owner'], $id);
+            if (count($messagesAfterInternalNote) !== 1
+                || str_contains((string) $messagesAfterInternalNote[0]['body'], 'PRIVATE INTERNAL NOTE')) {
+                throw new RuntimeException('An internal note appeared in the customer-visible conversation.');
+            }
+
             if ($service->getMyRequest($userIds['owner'], $id)['request_status'] !== 'open') {
                 throw new RuntimeException('A customer reply did not reopen the pending-customer case to open.');
             }
