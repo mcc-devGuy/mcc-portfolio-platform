@@ -14,6 +14,7 @@ on:
       - feature/support-case-management-backend
       - feature/support-agent-console
       - feature/support-case-internal-notes
+      - feature/support-console-internal-notes
   pull_request:
     branches:
       - main
