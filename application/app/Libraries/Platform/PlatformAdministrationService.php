@@ -29,7 +29,7 @@ final class PlatformAdministrationService
             $builder->groupStart()
                 ->like('u.email', $search)
                 ->orLike('u.display_name', $search)
-                ->orWhere('CAST(u.id AS CHAR)', $search)
+                ->orWhere('u.id', ctype_digit($search) ? (int) $search : -1)
                 ->groupEnd();
         }
         if ($status !== '') {
@@ -62,7 +62,7 @@ final class PlatformAdministrationService
 
         if ($search !== '') {
             $builder->groupStart()->like('o.legal_name', $search)->orLike('o.display_name', $search)
-                ->orWhere('CAST(o.id AS CHAR)', $search)->groupEnd();
+                ->orWhere('o.id', ctype_digit($search) ? (int) $search : -1)->groupEnd();
         }
         if ($status !== '') {
             if (! in_array($status, ['active', 'suspended', 'closed', 'deleted'], true)) {
