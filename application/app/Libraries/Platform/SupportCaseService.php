@@ -191,7 +191,7 @@ final class SupportCaseService
                 'created_at' => $now,
             ]);
             $messageId = (int) $this->db->insertID();
-            if (in_array($case['request_status'], ['new', 'open'], true)) {
+            if (in_array($case['request_status'], ['new', 'open', 'resolved'], true)) {
                 $this->db->table('service_requests')->where('id', $caseId)
                     ->where('organisation_id', (int) $case['organisation_id'])
                     ->update(['request_status' => 'pending_customer', 'updated_at' => $now]);
