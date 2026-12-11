@@ -111,6 +111,7 @@ jobs:
           php spark platform:auth-smoke
           php spark platform:workspace-smoke
           php spark platform:federated-identity-smoke
+          php spark platform:oidc-smoke
 
       - name: Record build information
         working-directory: /tmp/mcc-app
