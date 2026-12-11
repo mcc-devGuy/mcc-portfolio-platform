@@ -23,7 +23,8 @@ final class CreateSupportCaseManagement extends Migration
         $this->forge->addKey('id', true);
         $this->forge->addKey(['service_request_id', 'organisation_id', 'unassigned_at']);
         $this->forge->addKey(['assigned_to_user_id', 'unassigned_at']);
-        $this->forge->addForeignKey(['service_request_id', 'organisation_id'], 'service_requests', ['id', 'organisation_id'], 'CASCADE', 'RESTRICT');
+        $this->forge->addForeignKey('service_request_id', 'service_requests', 'id', 'CASCADE', 'RESTRICT');
+        $this->forge->addForeignKey('organisation_id', 'organisations', 'id', 'CASCADE', 'RESTRICT');
         $this->forge->addForeignKey('assigned_to_user_id', 'platform_users', 'id', 'CASCADE', 'RESTRICT');
         $this->forge->addForeignKey('assigned_by_user_id', 'platform_users', 'id', 'RESTRICT', 'RESTRICT');
         $this->forge->createTable('support_case_assignments', true, ['ENGINE' => 'InnoDB', 'CHARACTER SET' => 'utf8mb4']);
