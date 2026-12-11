@@ -49,4 +49,12 @@ final class AccountNotifications extends BaseController
         (new PlatformNotificationService(db_connect()))->markRead($userId,$notificationId);
         return redirect()->to('/account/notifications');
     }
+
+    public function readAll()
+    {
+        $userId=$this->userId();
+        if ($userId===null) return redirect()->to('/login');
+        (new PlatformNotificationService(db_connect()))->markAllRead($userId);
+        return redirect()->to('/account/notifications?read_all=1');
+    }
 }
