@@ -49,7 +49,11 @@ final class Auth extends BaseController
 
     public function verifyEmail()
     {
-        $token = (string) $this->request->getGet('token');
+        if ($this->request->getMethod(true) !== 'POST') {
+            return view('auth/verify_email', ['token' => (string) $this->request->getGet('token')]);
+        }
+
+        $token = (string) $this->request->getPost('token');
         $verified = $this->auth()->verifyEmail($token);
         return view('auth/message', ['message' => $verified
             ? 'Your email address is verified. You can now sign in.'
