@@ -71,3 +71,12 @@ No CORS filter is enabled. Cross-origin API access remains unavailable by defaul
 CI runs `platform:auth-filter-smoke` against disposable MySQL. It verifies that a guest is redirected, a valid active session passes, and a logged-out session is rejected. The normal CI route boot test verifies that the filter alias resolves. Staging must additionally verify actual response headers, all public OIDC callback paths and missing/invalid CSRF tokens before release.
 
 No production deployment, DNS change or production database operation is part of this change.
+
+
+## Platform administration backend
+
+The initial protected administration API is documented in `docs/PLATFORM_ADMINISTRATION.md`. It provides paginated read-only directories for platform users and organisations, platform-role and role-assignment views, controlled role assignment/revocation, and read-only audit-event search. All endpoints are under `platform-admin/*` and inherit central authentication, exact-session MFA assurance and resource-specific platform permission checks. Mutations additionally require CSRF.
+
+The API deliberately excludes password hashes, verification/reset tokens, session tokens, MFA secrets, recovery codes, raw audit metadata and IP hashes. Account and organisation directories are read-only in this increment; suspension, deletion, product activation, billing and customer-content access are not exposed.
+
+Audit event reads are read-only and existing role changes append audit rows transactionally. This is not yet tamper-proof storage at the database layer. Before production, database credentials and audit-table privileges must be restricted and an independently protected off-host retention/archive process should be established. Do not claim cryptographic immutability for the current MySQL audit table.
