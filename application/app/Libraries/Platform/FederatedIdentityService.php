@@ -203,6 +203,7 @@ final class FederatedIdentityService
     {
         $provider = $this->normaliseProvider($provider);
         $this->assertActiveUser($userId);
+        $now = date('Y-m-d H:i:s');
 
         $this->db->transBegin();
         try {
@@ -231,6 +232,16 @@ final class FederatedIdentityService
             }
 
             $this->db->table('user_auth_identities')->where('id', (int) $identity['id'])->delete();
+            // Removing a sign-in identity invalidates every existing session so
+            // the removed provider cannot remain an implicit trust path.
+            $this->db->table('platform_user_sessions')->where('user_id', $userId)
+                ->where('revoked_at', null)->update(['revoked_at' => $now]);
+            $this->db->table('platform_users')->where('id', $userId)
+                ->set('session_version', 'session_version + 1', false)
+                ->update(['updated_at' => $now]);
+            if ($this->db->transStatus() === false) {
+                throw new RuntimeException('The identity unlink could not revoke existing sessions.');
+            }
             $this->db->transCommit();
             return true;
         } catch (Throwable $e) {

@@ -13,12 +13,14 @@ See:
 - [Common layout and navigation](docs/USER_INTERFACE.md)
 - [McCarney website visual reference](docs/BRAND_REFERENCE.md)
 - [Phase 1 infrastructure baseline](docs/PHASE_1_BASELINE.md)
+- [Production security release gate](docs/SECURITY_RELEASE_GATE.md)
 
 ## Environment
 - Application host: https://apps.mc-carney.com
 - Repository: https://github.com/mcc-devGuy/mcc-portfolio-platform
-- Existing corporate website and Academy remain separate and must not be disrupted.
+- Corporate website: `mc-carney.com`; platform: `apps.mc-carney.com`; Academy: `academy.mc-carney.com` is a candidate hostname pending verification.
+- Corporate website, platform and Academy remain separate applications. Academy integration is planned, not yet implemented, and must not disrupt its current operation.
 - PHP 8.0 is the currently reported hosting version. A supported PHP version must be enabled for this application before installing the selected CodeIgniter 4 release.
 
 ## Status
-Phase 1 architecture and interface specification are documented. Hosting configuration, supported PHP runtime, database provisioning, storage capacity, SSL and deployment remain subject to verification. No production deployment is authorised by this documentation alone.
+Phase 1 architecture and interface specification are documented. Hosting configuration, supported PHP runtime, database provisioning, storage capacity, SSL and deployment remain subject to verification. Production release is blocked until the security release gate is evidenced and explicitly approved. No production deployment is authorised by this documentation alone.

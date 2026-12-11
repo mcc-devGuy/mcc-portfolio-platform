@@ -98,7 +98,7 @@ final class ExternalAuthentication extends BaseController
             // Resolve strictly by provider+subject. Provider email is deliberately
             // not passed to the account lookup and cannot trigger auto-linking.
             $userId = $this->identities()->authenticateLinkedIdentity($provider, $claims['sub']);
-            if ($userId === null || ! $this->auth()->loginWithPlatformUserId($userId)) {
+            if ($userId === null || ! $this->auth()->loginWithPlatformUserId($userId, $provider)) {
                 throw new RuntimeException('No active McCarney account is linked to this identity.');
             }
 

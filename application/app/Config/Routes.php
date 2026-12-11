@@ -8,7 +8,7 @@ $routes->get('/', 'Home::index');
 $routes->match(['get', 'post'], 'register', 'Auth::register', ['filter' => 'csrf']);
 $routes->match(['get', 'post'], 'login', 'Auth::login', ['filter' => 'csrf']);
 $routes->post('logout', 'Auth::logout', ['filter' => 'csrf']);
-$routes->get('verify-email', 'Auth::verifyEmail');
+$routes->match(['get', 'post'], 'verify-email', 'Auth::verifyEmail', ['filter' => 'csrf']);
 $routes->match(['get', 'post'], 'forgot-password', 'Auth::forgotPassword', ['filter' => 'csrf']);
 $routes->match(['get', 'post'], 'reset-password', 'Auth::resetPassword', ['filter' => 'csrf']);
 
@@ -18,6 +18,10 @@ $routes->match(['get', 'post'], 'workspace/invite', 'Workspace::invite', ['filte
 $routes->match(['get', 'post'], 'workspace/invitation/accept', 'Workspace::acceptInvitation', ['filter' => 'csrf']);
 
 $routes->get('account/identities', 'AccountIdentities::index');
+$routes->get('account/sessions', 'AccountSessions::index');
+$routes->post('account/sessions/(:num)/revoke', 'AccountSessions::revoke/$1', ['filter' => 'csrf']);
+$routes->post('account/sessions/revoke-others', 'AccountSessions::revokeOthers', ['filter' => 'csrf']);
+$routes->post('account/sessions/revoke-all', 'AccountSessions::revokeAll', ['filter' => 'csrf']);
 $routes->post('account/identities/(:segment)/connect', 'AccountIdentities::connect/$1', ['filter' => 'csrf']);
 $routes->get('account/identities/(:segment)/callback', 'AccountIdentities::callback/$1');
 $routes->post('account/identities/(:segment)/unlink', 'AccountIdentities::unlink/$1', ['filter' => 'csrf']);
