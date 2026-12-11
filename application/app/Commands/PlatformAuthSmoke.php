@@ -22,6 +22,7 @@ final class PlatformAuthSmoke extends BaseCommand
     {
         $db = db_connect();
         $session = service('session');
+        $session->start();
         $auth = new PlatformAuthenticationService($db, $session);
         $email = 'auth-' . bin2hex(random_bytes(8)) . '@example.test';
         $token = '';
@@ -63,6 +64,7 @@ final class PlatformAuthSmoke extends BaseCommand
                 $db->table('platform_users')->where('id', (int) $user['id'])->delete();
             }
             $db->table('auth_login_attempts')->where('email_normalized', $email)->delete();
+            $session->start();
             $session->destroy();
         }
     }
