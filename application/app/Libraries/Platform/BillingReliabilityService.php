@@ -337,7 +337,7 @@ final class BillingReliabilityService
             || trim($providerAdjustmentId) === '' || strlen($providerAdjustmentId) > 180
             || trim($eventKey) === '' || strlen($eventKey) > 120
             || ! preg_match('/^(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,4})?$/', $amount)
-            || (float) $amount <= 0) {
+            || $this->amountToUnits($amount) < 1) {
             throw new DomainException('A valid payment adjustment is required.');
         }
         $atSql = ($effectiveAt ?? new DateTimeImmutable())->format('Y-m-d H:i:s');
