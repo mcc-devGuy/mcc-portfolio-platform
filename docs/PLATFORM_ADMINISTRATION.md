@@ -29,7 +29,7 @@ Assignments are retained as history. An assignee must have an active platform `s
 - `resolved → open | closed`
 - `closed` is terminal in this increment.
 
-Assignment and status mutations write structured audit events in the same database transaction. No free-text internal notes, customer messaging, account impersonation, password resets, tenant-content browsing or support console are included.
+Assignment and status mutations write structured audit events in the same database transaction. No free-text internal notes, customer messaging, account impersonation, password resets or tenant-content browsing are included. The separate bilingual browser workspace is available at `/support/console`. It uses the support queue, case detail, eligible-agent directory and case mutation APIs; every API call retains the same server-side MFA and permission checks. The eligible-agent directory is limited to active, MFA-enrolled users with the platform `support_agent` role. Users with view-only permission can still review cases; assignment controls remain unavailable to them.
 
 ## Audit handling
 
