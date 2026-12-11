@@ -106,7 +106,8 @@ final class WorkspaceLifecycleService
             ]);
 
             if ($this->db->transStatus() === false) {
-                throw new RuntimeException('The invitation could not be created.');
+                $error = $this->db->error();
+                throw new RuntimeException('The invitation could not be created: ' . ($error['code'] ?? 'unknown') . ' ' . ($error['message'] ?? 'database transaction failed'));
             }
             $this->db->transCommit();
             return $token;
