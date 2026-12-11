@@ -340,7 +340,7 @@ final class PlatformAuthenticationService
         }
         $token = $this->session->get('platform_session_token');
         if (! is_string($token) || $token === '') {
-            $this->session->remove('platform_user_id');
+            $this->session->remove(['platform_user_id', 'platform_session_token']);
             return null;
         }
         $now = date('Y-m-d H:i:s');
