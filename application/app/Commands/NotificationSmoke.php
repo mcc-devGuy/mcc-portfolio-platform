@@ -10,7 +10,7 @@ use CodeIgniter\CLI\CLI;
 use RuntimeException;
 use Throwable;
 
-/** Verify notification ownership, read state, preferences and outbox metadata. */
+/** Verify notification ownership, idempotency, read state and preferences. */
 final class NotificationSmoke extends BaseCommand
 {
     protected $group='Testing';
@@ -46,9 +46,11 @@ final class NotificationSmoke extends BaseCommand
 
             $messageId=987654321;
             $service->notifySupportReply($users['owner'],987654321,$messageId,$now);
+            // Simulate a retried/delivered-twice event: it must remain one alert.
+            $service->notifySupportReply($users['owner'],987654321,$messageId,$now);
             $list=$service->listForUser($users['owner']);
             if(count($list['items'])!==1 || (int)$list['unread_count']!==1){
-                throw new RuntimeException('Owner could not list their unread support notification.');
+                throw new RuntimeException('A repeated support-reply event created duplicate notifications.');
             }
             $notificationIds[]=(int)$list['items'][0]['id'];
             if($service->listForUser($users['other'])['items']!==[]){
@@ -72,7 +74,7 @@ final class NotificationSmoke extends BaseCommand
                 throw new RuntimeException('Provider-neutral email outbox was not safely held or contains message content.');
             }
 
-            CLI::write('Notification smoke passed: per-user visibility, read ownership, mark-all-read and preference persistence.','green');
+            CLI::write('Notification smoke passed: ownership, duplicate-event idempotency, read state and preferences.','green');
         } catch(Throwable $e) {
             CLI::error($e->getMessage());
             throw $e;

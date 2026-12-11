@@ -63,8 +63,11 @@ final class PlatformNotificationService
         $prefs = $this->preferences($recipientId);
         $eventKey = 'support-reply-'.$messageId;
         if ((int)$prefs['support_replies_in_app'] === 1) {
-            $this->db->table('platform_notifications')->insert([
-                'user_id'=>$recipientId,'notification_type'=>'support.case.reply',
+            // The unique (user_id, event_key) constraint makes retries safe:
+            // a redelivered support-reply event cannot create duplicate alerts.
+            $this->db->table('platform_notifications')->ignore(true)->insert([
+                'user_id'=>$recipientId,'event_key'=>$eventKey,
+                'notification_type'=>'support.case.reply',
                 'title_key'=>'support_reply_title','body_key'=>'support_reply_body',
                 'resource_type'=>'service_request','resource_id'=>$caseId,
                 'created_at'=>$now,'read_at'=>null,
