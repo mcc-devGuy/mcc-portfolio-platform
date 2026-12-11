@@ -140,6 +140,51 @@ final class FederatedIdentityService
         }
     }
 
+    /**
+     * Resolve an already-linked identity to an active platform account.
+     * The provider+subject pair is the sole lookup key; email is never consulted.
+     */
+    public function authenticateLinkedIdentity(string $provider, string $subject): ?int
+    {
+        $provider = $this->normaliseProvider($provider);
+        $subject = trim($subject);
+        if ($subject === '' || strlen($subject) > 255) {
+            return null;
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $this->db->transBegin();
+        try {
+            $identity = $this->db->query(
+                'SELECT i.id AS identity_id, i.user_id
+                 FROM user_auth_identities i
+                 INNER JOIN platform_users u ON u.id = i.user_id
+                 WHERE i.provider = ? AND i.provider_subject = ?
+                   AND u.account_status = ? AND u.deleted_at IS NULL
+                 FOR UPDATE',
+                [$provider, $subject, 'active'],
+            )->getRowArray();
+
+            if ($identity === null) {
+                $this->db->transRollback();
+                return null;
+            }
+
+            $this->db->table('user_auth_identities')
+                ->where('id', (int) $identity['identity_id'])
+                ->update(['last_authenticated_at' => $now]);
+
+            if ($this->db->transStatus() === false) {
+                throw new RuntimeException('The federated sign-in could not be recorded.');
+            }
+            $this->db->transCommit();
+            return (int) $identity['user_id'];
+        } catch (Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
+    }
+
     /** @return list<array{provider:string,email_at_provider:?string,linked_at:string,last_authenticated_at:?string}> */
     public function listLinkedIdentities(int $userId): array
     {

@@ -34,7 +34,6 @@ final class PlatformAuthenticationService
             throw new \InvalidArgumentException('The password contains unsupported control characters.');
         }
         if ($this->db->table('platform_users')->where('email_normalized', $email)->countAllResults() > 0) {
-            // Avoid account enumeration at the HTTP layer; callers receive the same generic response.
             return '';
         }
 
@@ -124,15 +123,36 @@ final class PlatformAuthenticationService
             $this->db->table('platform_users')->where('id', (int) $user['id'])
                 ->update(['password_hash' => password_hash($password, PASSWORD_DEFAULT), 'updated_at' => $now]);
         }
+        $this->establishSession((int) $user['id'], $now);
+        return true;
+    }
+
+    /**
+     * Establish a session for an active account resolved from a validated
+     * provider+subject pair. This method never accepts an email address.
+     */
+    public function loginWithPlatformUserId(int $userId): bool
+    {
+        $now = date('Y-m-d H:i:s');
+        $user = $this->db->table('platform_users')->select('id')
+            ->where('id', $userId)->where('account_status', 'active')
+            ->where('deleted_at', null)->get()->getRowArray();
+        if ($user === null) {
+            return false;
+        }
+        $this->establishSession($userId, $now);
+        return true;
+    }
+
+    private function establishSession(int $userId, string $now): void
+    {
         // CLI commands deliberately do not start PHP sessions in CodeIgniter.
-        // Keep the session payload testable there, but regenerate IDs on real web requests.
         if (! is_cli() && session_status() === PHP_SESSION_ACTIVE) {
             $this->session->regenerate(true);
         }
-        $this->session->set('platform_user_id', (int) $user['id']);
-        $this->db->table('platform_users')->where('id', (int) $user['id'])
+        $this->session->set('platform_user_id', $userId);
+        $this->db->table('platform_users')->where('id', $userId)
             ->update(['last_login_at' => $now, 'updated_at' => $now]);
-        return true;
     }
 
     public function requestPasswordReset(string $email): string
@@ -193,17 +213,12 @@ final class PlatformAuthenticationService
         $this->destroySession();
     }
 
-    /**
-     * Clear authentication state without invoking PHP's session API in CLI.
-     * CodeIgniter intentionally declines to start sessions for CLI commands.
-     */
     private function destroySession(): void
     {
         if (is_cli()) {
             $_SESSION = [];
             return;
         }
-
         $this->session->destroy();
     }
 

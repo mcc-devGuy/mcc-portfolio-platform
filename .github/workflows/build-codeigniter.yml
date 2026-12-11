@@ -113,6 +113,7 @@ jobs:
           php spark platform:federated-identity-smoke
           php spark platform:oidc-smoke
 
+          php spark platform:external-signin-smoke
       - name: Record build information
         working-directory: /tmp/mcc-app
         run: |
