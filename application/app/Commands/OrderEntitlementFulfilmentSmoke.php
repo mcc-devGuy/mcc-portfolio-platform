@@ -159,6 +159,7 @@ final class OrderEntitlementFulfilmentSmoke extends BaseCommand
                 'bundle_id' => $bundleId,
                 'plan_price_id' => null,
                 'bundle_price_id' => $bundlePriceId,
+                'entitlement_snapshot_json' => json_encode([$productIds['e_rechnung']], JSON_THROW_ON_ERROR),
                 'item_description' => 'Smoke bundle',
                 'quantity' => 1,
                 'unit_amount' => '10.0000',
