@@ -7,6 +7,7 @@ namespace App\Commands;
 use App\Libraries\Platform\PlatformAccessDenied;
 use App\Libraries\Platform\PlatformPrivilegedAccessService;
 use App\Filters\PlatformPrivilegedMfaFilter;
+use App\Filters\PlatformRoleAuthorizationFilter;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 use RuntimeException;
@@ -37,9 +38,13 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
         try {
             $filterConfig = config(FiltersConfig::class);
             $protected = $filterConfig->filters['platformPrivilegedMfa']['before'] ?? [];
+            $roleProtected = $filterConfig->filters['platformRoleAuthorization']['before'] ?? [];
             if (($filterConfig->aliases['platformPrivilegedMfa'] ?? null) !== PlatformPrivilegedMfaFilter::class
                 || ! in_array('platform-admin/*', $protected, true)
-                || ! in_array('support/*', $protected, true)) {
+                || ! in_array('support/*', $protected, true)
+                || ($filterConfig->aliases['platformRoleAuthorization'] ?? null) !== PlatformRoleAuthorizationFilter::class
+                || ! in_array('platform-admin/*', $roleProtected, true)
+                || ! in_array('support/*', $roleProtected, true)) {
                 throw new RuntimeException('Future platform-admin and support routes are not registered with the MFA assurance filter.');
             }
             foreach (['admin', 'recipient'] as $label) {
@@ -66,16 +71,12 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
             $roleIds['admin'] = (int) $adminRole['id'];
             $roleIds['organisation'] = (int) $organisationRole['id'];
 
-            $supportKey = 'ci_platform_support_' . $suffix;
-            $db->table('access_roles')->insert([
-                'role_key' => $supportKey,
-                'name' => 'CI platform support role',
-                'scope_type' => 'platform',
-                'description' => 'Disposable privileged access smoke-test role.',
-                'is_system' => true,
-                'created_at' => $now,
-            ]);
-            $roleIds['support'] = (int) $db->insertID();
+            $supportRole = $db->table('access_roles')->where('role_key', 'support_agent')
+                ->where('scope_type', 'platform')->get()->getRowArray();
+            if ($supportRole === null) {
+                throw new RuntimeException('The reference platform support-agent role is missing.');
+            }
+            $roleIds['support'] = (int) $supportRole['id'];
 
             $db->table('platform_user_mfa')->insert([
                 'user_id' => $ids['admin'],
@@ -166,6 +167,34 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
                 throw new RuntimeException('A privileged role grant did not invalidate the recipient’s existing session.');
             }
 
+            $recipient = $db->table('platform_users')->select('session_version')
+                ->where('id', $ids['recipient'])->get()->getRowArray();
+            $recipientMfaToken = bin2hex(random_bytes(32));
+            $db->table('platform_user_sessions')->insert([
+                'user_id' => $ids['recipient'],
+                'session_token_hash' => hash('sha256', $recipientMfaToken),
+                'session_version' => (int) $recipient['session_version'],
+                'auth_method' => 'password',
+                'mfa_verified' => 1,
+                'created_at' => $now,
+                'last_seen_at' => $now,
+                'expires_at' => date('Y-m-d H:i:s', time() + 3600),
+                'revoked_at' => null,
+            ]);
+
+            $service->assertPlatformPermission($ids['recipient'], $recipientMfaToken, 'support.cases.view');
+            $service->assertPlatformPermission($ids['recipient'], $recipientMfaToken, 'support.accounts.assist');
+            self::expectDenied(fn () => $service->assertPlatformPermission(
+                $ids['recipient'], $recipientMfaToken, 'platform.roles.manage',
+            ), 'A support agent accessed platform role management.');
+            self::expectDenied(fn () => $service->assertPlatformPermission(
+                $ids['recipient'], $recipientMfaToken, 'billing.manage',
+            ), 'A support agent accessed organisation billing privileges.');
+            $service->assertPlatformPermission($ids['admin'], $tokens['verified'], 'platform.roles.manage');
+            self::expectDenied(fn () => $service->assertPlatformPermission(
+                $ids['admin'], $tokens['password'], 'platform.roles.manage',
+            ), 'A password-only administrator session passed platform permission checks.');
+
             self::expectDenied(fn () => $service->revokeRole(
                 $ids['admin'], $tokens['verified'], $ids['admin'], $roleIds['admin'],
             ), 'The final platform administrator was allowed to revoke their own role.');
@@ -193,7 +222,7 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
                 throw new RuntimeException('Platform role assignment and revocation were not audited.');
             }
 
-            CLI::write('Privileged access smoke test passed: MFA session assurance, recipient MFA, role scope, self-grant denial, last-admin protection and audit.', 'green');
+            CLI::write('Privileged access smoke test passed: MFA session assurance, role-specific permissions, support/admin separation, self-grant denial, last-admin protection and audit.', 'green');
         } catch (Throwable $e) {
             CLI::error($e->getMessage());
             throw $e;
@@ -206,9 +235,6 @@ final class PlatformPrivilegedAccessSmoke extends BaseCommand
                 $db->table('platform_user_mfa_recovery_codes')->whereIn('user_id', array_values($ids))->delete();
                 $db->table('platform_user_mfa')->whereIn('user_id', array_values($ids))->delete();
                 $db->table('platform_users')->whereIn('id', array_values($ids))->delete();
-            }
-            if (isset($roleIds['support'])) {
-                $db->table('access_roles')->where('id', $roleIds['support'])->delete();
             }
         }
     }
