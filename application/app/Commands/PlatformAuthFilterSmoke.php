@@ -36,9 +36,12 @@ final class PlatformAuthFilterSmoke extends BaseCommand
             }
 
             $filterConfig = config(FiltersConfig::class);
+            $protectedPatterns = $filterConfig->filters['platformAuth']['before'] ?? [];
             if (($filterConfig->aliases['platformAuth'] ?? null) !== PlatformAuthFilter::class
-                || ($filterConfig->aliases['platformSecurityHeaders'] ?? null) !== PlatformSecurityHeaders::class) {
-                throw new RuntimeException('The central platform filters are not registered.');
+                || ($filterConfig->aliases['platformSecurityHeaders'] ?? null) !== PlatformSecurityHeaders::class
+                || ! in_array('account/*', $protectedPatterns, true)
+                || ! in_array('workspace/*', $protectedPatterns, true)) {
+                throw new RuntimeException('The central platform filters or protected URI patterns are not registered.');
             }
 
             $headerFilter = new PlatformSecurityHeaders();
