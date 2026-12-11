@@ -148,7 +148,7 @@ final class PlatformAuthenticationService
     private function establishSession(int $userId, string $now, string $authMethod = 'password', string $ipAddress = ''): void
     {
         if (! preg_match('/^[a-z0-9._-]{2,40}$/', $authMethod)) {
-            throw new \\InvalidArgumentException('Invalid authentication method.');
+            throw new \InvalidArgumentException('Invalid authentication method.');
         }
         if (! is_cli() && session_status() === PHP_SESSION_ACTIVE) {
             $this->session->regenerate(true);
@@ -162,27 +162,34 @@ final class PlatformAuthenticationService
 
         $sessionToken = bin2hex(random_bytes(32));
         $userAgent = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
-        $this->db->table('platform_user_sessions')->insert([
-            'user_id' => $userId,
-            'session_token_hash' => hash('sha256', $sessionToken),
-            'session_version' => (int) $user['session_version'],
-            'auth_method' => $authMethod,
-            'ip_hash' => $ipAddress !== '' ? hash('sha256', $ipAddress) : null,
-            'user_agent_hash' => $userAgent !== '' ? hash('sha256', $userAgent) : null,
-            'created_at' => $now,
-            'last_seen_at' => $now,
-            'expires_at' => date('Y-m-d H:i:s', time() + self::SESSION_LIFETIME_DAYS * 86400),
-            'revoked_at' => null,
-        ]);
-        if ($this->db->transStatus() === false) {
-            throw new RuntimeException('The authenticated session could not be recorded.');
+        $this->db->transBegin();
+        try {
+            $this->db->table('platform_user_sessions')->insert([
+                'user_id' => $userId,
+                'session_token_hash' => hash('sha256', $sessionToken),
+                'session_version' => (int) $user['session_version'],
+                'auth_method' => $authMethod,
+                'ip_hash' => $ipAddress !== '' ? hash('sha256', $ipAddress) : null,
+                'user_agent_hash' => $userAgent !== '' ? hash('sha256', $userAgent) : null,
+                'created_at' => $now,
+                'last_seen_at' => $now,
+                'expires_at' => date('Y-m-d H:i:s', time() + self::SESSION_LIFETIME_DAYS * 86400),
+                'revoked_at' => null,
+            ]);
+            $this->db->table('platform_users')->where('id', $userId)
+                ->update(['last_login_at' => $now, 'updated_at' => $now]);
+            if ($this->db->transStatus() === false) {
+                throw new RuntimeException('The authenticated session could not be recorded.');
+            }
+            $this->db->transCommit();
+        } catch (\\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
         }
         $this->session->set([
             'platform_user_id' => $userId,
             'platform_session_token' => $sessionToken,
         ]);
-        $this->db->table('platform_users')->where('id', $userId)
-            ->update(['last_login_at' => $now, 'updated_at' => $now]);
     }
 
     /** @return list<array{id:int,auth_method:string,created_at:string,last_seen_at:string,expires_at:string,is_current:bool}> */
@@ -294,12 +301,19 @@ final class PlatformAuthenticationService
                     'password_hash' => password_hash($password, PASSWORD_DEFAULT),
                     'updated_at' => $now,
                 ]);
+            if ($this->db->affectedRows() !== 1) {
+                $this->db->transRollback();
+                return false;
+            }
             $this->db->table('user_password_reset_tokens')->where('user_id', (int) $record['user_id'])
                 ->where('used_at', null)->update(['used_at' => $now]);
             $this->db->table('platform_user_sessions')->where('user_id', (int) $record['user_id'])
                 ->where('revoked_at', null)->update(['revoked_at' => $now]);
             $this->db->table('platform_users')->where('id', (int) $record['user_id'])
                 ->set('session_version', 'session_version + 1', false)->update(['updated_at' => $now]);
+            if ($this->db->transStatus() === false) {
+                throw new RuntimeException('The password reset could not revoke all active sessions.');
+            }
             $this->db->transCommit();
             $this->destroySession();
             return true;
