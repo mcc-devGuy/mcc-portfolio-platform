@@ -45,18 +45,12 @@ final class NotificationSmoke extends BaseCommand
                 throw new RuntimeException('Notification preferences were not persisted.');
             }
 
-            $db->table('platform_notifications')->insert([
-                'user_id'=>$users['owner'],'notification_type'=>'support.case.reply',
-                'title_key'=>'support_reply_title','body_key'=>'support_reply_body',
-                'resource_type'=>'service_request','resource_id'=>987654321,
-                'created_at'=>$now,'read_at'=>null,
-            ]);
-            $notificationIds[]=(int)$db->insertID();
-
+            $service->notifySupportReply($users['owner'],987654321,987654321,$now);
             $list=$service->listForUser($users['owner']);
             if(count($list['items'])!==1 || (int)$list['unread_count']!==1){
-                throw new RuntimeException('Owner could not list their unread notification.');
+                throw new RuntimeException('Owner could not list their unread support notification.');
             }
+            $notificationIds[]=(int)$list['items'][0]['id'];
             if($service->listForUser($users['other'])['items']!==[]){
                 throw new RuntimeException('A different user could see another user notification.');
             }
@@ -68,12 +62,10 @@ final class NotificationSmoke extends BaseCommand
             if((int)$service->listForUser($users['owner'])['unread_count']!==0){
                 throw new RuntimeException('Owner could not mark their notification as read.');
             }
-
-            $service->notifySupportReply($users['owner'],987654321,987654321,$now);
             $outbox=$db->table('platform_notification_outbox')->where('event_key','support-reply-987654321')->get()->getRowArray();
-            if($outbox!==null){
-                // The deterministic event above is only expected in a clean CI database.
-                throw new RuntimeException('Unexpected notification outbox event collision.');
+            if($outbox===null || $outbox['delivery_status']!=='held'
+                || str_contains((string)$outbox['payload_json'],'body')){
+                throw new RuntimeException('Provider-neutral email outbox was not safely held or contains message content.');
             }
 
             CLI::write('Notification smoke passed: per-user visibility, read ownership and preference persistence.','green');
