@@ -25,6 +25,7 @@ A successful CI build is necessary but is not sufficient. CI uses disposable ser
 - [ ] Callback URLs use the verified canonical `https://apps.mc-carney.com` base URL and exact registered paths.
 - [ ] Provider secrets, encryption keys and SMTP credentials are held only in protected server-side configuration; never Git, browser code, deployment artefacts or chat.
 - [ ] Email verification and password-reset links are HTTPS, single-use and expiring; mail delivery has monitoring, retry and resend procedures.
+- [ ] Email verification links require an explicit CSRF-protected POST confirmation; a GET by an email security scanner must not activate an account.
 - [ ] Add upstream rate limiting/WAF protection and review the current database login lockout against denial-of-service risks.
 - [ ] Define MFA/passkey requirements for administrators, support staff and professional partners before granting privileged production access.
 
