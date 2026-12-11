@@ -33,6 +33,10 @@ final class ExternalAuthentication extends BaseController
             return $this->response->setStatusCode(405);
         }
 
+        if ($this->auth()->authenticatedUserId() !== null) {
+            return redirect()->to('/');
+        }
+
         try {
             $settings = $this->providerSettings($provider);
             $state = bin2hex(random_bytes(32));
