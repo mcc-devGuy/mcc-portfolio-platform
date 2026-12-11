@@ -28,7 +28,9 @@ final class SupportCaseSmoke extends BaseCommand
         $ids = [];
         $orgId = 0;
         $caseId = 0;
+        $otherOrgId = 0;
         $token = bin2hex(random_bytes(32));
+        $viewerToken = bin2hex(random_bytes(32));
         $service = new SupportCaseService($db);
 
         try {
@@ -41,7 +43,7 @@ final class SupportCaseSmoke extends BaseCommand
                 throw new RuntimeException('Support route permission mapping is not specific or default-deny.');
             }
 
-            foreach (['agent', 'requester'] as $label) {
+            foreach (['agent', 'requester', 'viewer'] as $label) {
                 $email = $label . '-' . $suffix . '@example.test';
                 $db->table('platform_users')->insert([
                     'email' => $email, 'email_normalized' => $email,
@@ -82,8 +84,24 @@ final class SupportCaseSmoke extends BaseCommand
                 'enabled_at' => $now, 'last_used_step' => null, 'failed_attempts' => 0,
                 'locked_until' => null, 'created_at' => $now, 'updated_at' => $now,
             ]);
-            $db->table('platform_user_sessions')->insert([
-                'user_id' => $ids['agent'], 'session_token_hash' => hash('sha256', $token),
+            $viewerRole = $db->table('access_roles')->where('role_key', 'support_viewer')
+                ->where('scope_type', 'platform')->get()->getRowArray();
+            if ($viewerRole === null) {
+                throw new RuntimeException('The platform support-viewer role is missing.');
+            }
+            $db->table('platform_user_roles')->insert([
+                'user_id' => $ids['viewer'], 'role_id' => (int) $viewerRole['id'],
+                'assignment_key' => bin2hex(random_bytes(16)),
+                'assigned_by_user_id' => null, 'assigned_at' => $now, 'revoked_at' => null,
+            ]);
+            foreach (['agent' => $token, 'viewer' => $viewerToken] as $userKey => $sessionToken) {
+                $db->table('platform_user_mfa')->insert([
+                    'user_id' => $ids[$userKey], 'secret_ciphertext' => 'ci-only-placeholder',
+                    'enabled_at' => $now, 'last_used_step' => null, 'failed_attempts' => 0,
+                    'locked_until' => null, 'created_at' => $now, 'updated_at' => $now,
+                ]);
+                $db->table('platform_user_sessions')->insert([
+                    'user_id' => $ids[$userKey], 'session_token_hash' => hash('sha256', $sessionToken),
                 'session_version' => 1, 'auth_method' => 'password', 'mfa_verified' => 1,
                 'created_at' => $now, 'last_seen_at' => $now,
                 'expires_at' => date('Y-m-d H:i:s', time() + 3600), 'revoked_at' => null,
@@ -122,6 +140,56 @@ final class SupportCaseSmoke extends BaseCommand
             }
             if (array_key_exists('internal_notes', $detail) || array_key_exists('notes', $detail)) {
                 throw new RuntimeException('Internal notes leaked into the ordinary case detail payload.');
+            }
+
+            $viewerNotes = $service->listInternalNotes($ids['viewer'], $viewerToken, $caseId);
+            if (count($viewerNotes) !== 1 || (int) $viewerNotes[0]['id'] !== $noteId) {
+                throw new RuntimeException('A view-only support user could not read internal notes.');
+            }
+            try {
+                $service->addInternalNote($ids['viewer'], $viewerToken, $caseId, 'Viewer must not write', '127.0.0.1');
+                throw new RuntimeException('A view-only support user was allowed to add an internal note.');
+            } catch (PlatformAccessDenied) {
+                // View-only support permission is correctly denied for note creation.
+            }
+
+            $db->table('organisations')->insert([
+                'organisation_type' => 'business',
+                'legal_name' => 'Other Support Smoke ' . $suffix,
+                'display_name' => 'Other Support Smoke ' . $suffix,
+                'organisation_status' => 'active',
+                'created_at' => $now, 'updated_at' => $now,
+            ]);
+            $otherOrgId = (int) $db->insertID();
+
+            $mismatchedNoteRejected = false;
+            try {
+                $db->table('support_case_internal_notes')->insert([
+                    'service_request_id' => $caseId, 'organisation_id' => $otherOrgId,
+                    'author_user_id' => $ids['agent'], 'body' => 'cross-tenant integrity probe',
+                    'created_at' => $now,
+                ]);
+            } catch (Throwable) {
+                $mismatchedNoteRejected = true;
+            }
+            if (! $mismatchedNoteRejected) {
+                $db->table('support_case_internal_notes')->where('service_request_id', $caseId)->where('organisation_id', $otherOrgId)->delete();
+                throw new RuntimeException('The database accepted an internal note whose organisation differs from its case.');
+            }
+
+            $mismatchedAssignmentRejected = false;
+            try {
+                $db->table('support_case_assignments')->insert([
+                    'service_request_id' => $caseId, 'organisation_id' => $otherOrgId,
+                    'assigned_to_user_id' => $ids['agent'], 'assigned_by_user_id' => $ids['agent'],
+                    'assigned_at' => $now, 'unassigned_at' => null,
+                ]);
+            } catch (Throwable) {
+                $mismatchedAssignmentRejected = true;
+            }
+            if (! $mismatchedAssignmentRejected) {
+                $db->table('support_case_assignments')->where('service_request_id', $caseId)->where('organisation_id', $otherOrgId)->delete();
+                throw new RuntimeException('The database accepted an assignment whose organisation differs from its case.');
             }
             try {
                 $service->addInternalNote($ids['agent'], $token, $caseId, '   ', '127.0.0.1');
@@ -165,6 +233,9 @@ final class SupportCaseSmoke extends BaseCommand
                 $db->table('support_case_assignments')->where('service_request_id', $caseId)->delete();
                 $db->table('audit_events')->where('subject_type', 'service_request')->where('subject_id', (string) $caseId)->delete();
                 $db->table('service_requests')->where('id', $caseId)->delete();
+            }
+            if ($otherOrgId > 0) {
+                $db->table('organisations')->where('id', $otherOrgId)->delete();
             }
             if ($orgId > 0) {
                 $db->table('organisation_memberships')->where('organisation_id', $orgId)->delete();
