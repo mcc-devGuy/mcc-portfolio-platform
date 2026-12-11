@@ -9,7 +9,7 @@ A successful CI build is necessary but is not sufficient. CI uses disposable ser
 - [ ] HTTPS works on every active hostname with a valid certificate and HTTP redirects to HTTPS.
 - [ ] `apps.mc-carney.com` uses a dedicated, host-only session cookie. Cookie domain is empty; it is never `.mc-carney.com`.
 - [ ] Session cookie is Secure, HttpOnly and SameSite=Lax. Verify the actual response header in staging.
-- [ ] Platform uses its dedicated `mcc_session` cookie name. Do not assume a `__Host-` prefix is supported by the framework's session-cookie name validation.
+- [ ] Platform uses its dedicated `__Host-mcc_session` cookie name. Do not assume a `__Host-` prefix is supported by the framework's session-cookie name validation.
 - [ ] Session-based CSRF protection is active. Verify a missing, invalid and stale token is rejected on every state-changing route.
 - [ ] Cross-origin requests are denied unless an exact, documented origin is required. CORS must not use wildcard origins with credentials.
 - [ ] Validate Origin/Referer where appropriate for sensitive browser state changes; SameSite alone is not the CSRF control.
