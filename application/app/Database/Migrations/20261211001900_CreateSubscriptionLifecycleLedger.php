@@ -27,7 +27,7 @@ final class CreateSubscriptionLifecycleLedger extends Migration
                 KEY idx_subscription_period_end (organisation_id, subscription_id, period_end),
                 CONSTRAINT fk_subscription_period_org FOREIGN KEY (organisation_id) REFERENCES organisations(id) ON DELETE CASCADE,
                 CONSTRAINT fk_subscription_period_subscription FOREIGN KEY (subscription_id, organisation_id) REFERENCES subscriptions(id, organisation_id) ON DELETE CASCADE,
-                CONSTRAINT fk_subscription_period_payment FOREIGN KEY (payment_transaction_id, organisation_id) REFERENCES payment_transactions(id, organisation_id) ON DELETE RESTRICT,
+                CONSTRAINT fk_subscription_period_payment FOREIGN KEY (payment_transaction_id) REFERENCES payment_transactions(id) ON DELETE RESTRICT,
                 CONSTRAINT chk_subscription_period_range CHECK (period_end > period_start)
             ) ENGINE=InnoDB'
         );
