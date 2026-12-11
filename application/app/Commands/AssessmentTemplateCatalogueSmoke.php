@@ -47,7 +47,7 @@ final class AssessmentTemplateCatalogueSmoke extends BaseCommand
             throw new RuntimeException('Initial template version was not stored as draft version 1.');
         }
 
-        $service->publishVersion($templateId, (int) $first['id'], 1);
+        $service->publishVersion($templateId, (int) $first['id'], null);
         $published = $db->table('assessment_template_versions')->where('id', (int) $first['id'])->get()->getRowArray();
         if ($published === null || $published['status'] !== 'published' || $published['published_at'] === null) {
             throw new RuntimeException('Template version was not published.');
