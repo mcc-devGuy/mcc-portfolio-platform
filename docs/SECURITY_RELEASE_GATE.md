@@ -121,3 +121,16 @@ A checklist item may be marked complete only with evidence from the relevant env
 - Support case reads require `support.cases.view`; non-read methods require `support.cases.manage`. Account assistance and support audit have separate permission keys.
 - Future controllers must invoke `PlatformPrivilegedAccessService::assertPlatformPermission()` for each sensitive action, including background/API entry points that do not traverse browser filters.
 - No production deployment, production migration or privileged account bootstrap is part of this increment.
+
+
+## Platform administration backend release gate
+
+- [ ] Verify every `/platform-admin/*` endpoint passes central authentication, exact-session MFA assurance and its resource-specific platform permission.
+- [ ] Verify the support role cannot access platform administration endpoints; organisation and product membership roles cannot satisfy platform permissions.
+- [ ] Verify role assignment/revocation requires CSRF, an active platform-admin role, exact MFA-verified actor session and recipient MFA enrolment; self-grant and final-admin removal remain denied.
+- [ ] Verify successful role changes revoke the recipient's active sessions and append audit records within the same transaction.
+- [ ] Verify directory pagination and search limits, and confirm API payloads never include password hashes, token material, MFA secrets, recovery codes, raw audit metadata or IP hashes.
+- [ ] Verify audit search is read-only. Before production, restrict database credentials/table privileges and establish protected off-host retention or immutable archive; the current MySQL table is not tamper-proof.
+- [ ] Review account/organisation directory access and audit retention against GDPR purpose limitation, least privilege and retention policy.
+- [ ] Keep account suspension/deletion, organisation lifecycle, product activation, billing, support case mutation and customer-content access disabled until their dedicated approval and audit workflows are implemented.
+- [ ] Do not deploy or run production migrations until staging validation, backup/restore rehearsal, secrets configuration and explicit release approval are complete.

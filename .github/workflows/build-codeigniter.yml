@@ -9,6 +9,7 @@ on:
       - feature/privileged-mfa-session-assurance
       - feature/platform-privileged-role-governance
       - feature/platform-role-specific-authorisation
+      - feature/platform-admin-backend-foundation
   pull_request:
     branches:
       - main

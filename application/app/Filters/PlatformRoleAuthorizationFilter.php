@@ -21,6 +21,7 @@ final class PlatformRoleAuthorizationFilter implements FilterInterface
         'platform-admin' => [
             'roles' => 'platform.roles.manage',
             'users' => 'platform.users.manage',
+            'organisations' => 'platform.organisations.view',
             'products' => 'platform.products.manage',
             'audit' => 'platform.audit.view',
             'settings' => 'platform.settings.manage',
