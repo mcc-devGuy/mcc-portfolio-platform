@@ -129,6 +129,27 @@ final class SupportCaseSmoke extends BaseCommand
                 throw new RuntimeException('The support case detail did not return the service-request description.');
             }
 
+            $replyId = $service->addPublicReply($ids['agent'], $token, $caseId, 'Customer-visible support response ' . $suffix, '127.0.0.1');
+            $messages = $service->listPublicMessages($ids['agent'], $token, $caseId);
+            if (count($messages) !== 1 || (int) $messages[0]['id'] !== $replyId
+                || $messages[0]['author_type'] !== 'support'
+                || ! str_contains((string) $messages[0]['body'], $suffix)) {
+                throw new RuntimeException('The support agent public reply was not returned in the customer conversation.');
+            }
+            if ($service->getCase($ids['agent'], $token, $caseId)['request_status'] !== 'pending_customer') {
+                throw new RuntimeException('A support reply did not move the case to pending_customer.');
+            }
+            $viewerMessages = $service->listPublicMessages($ids['viewer'], $viewerToken, $caseId);
+            if (count($viewerMessages) !== 1 || (int) $viewerMessages[0]['id'] !== $replyId) {
+                throw new RuntimeException('A read-only support user could not read the public conversation.');
+            }
+            try {
+                $service->addPublicReply($ids['viewer'], $viewerToken, $caseId, 'Viewer must not reply', '127.0.0.1');
+                throw new RuntimeException('A read-only support user was allowed to send a customer-visible reply.');
+            } catch (PlatformAccessDenied) {
+                // View-only support permission is correctly denied for public replies.
+            }
+
             $noteId = $service->addInternalNote($ids['agent'], $token, $caseId, 'Internal handover note ' . $suffix, '127.0.0.1');
             $notes = $service->listInternalNotes($ids['agent'], $token, $caseId);
             if (count($notes) !== 1 || (int) $notes[0]['id'] !== $noteId
