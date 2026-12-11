@@ -13,7 +13,7 @@ The platform registry enforces a 30-day absolute session lifetime. The CodeIgnit
 - `POST /account/sessions/revoke-others`: revoke every other session while retaining the current one.
 - `POST /account/sessions/revoke-all`: revoke every session, increment the account session version and sign out the current browser.
 
-All state-changing routes use session-based CSRF protection. The platform cookie is named `mcc_session`, uses an empty cookie domain (host-only), Secure, HttpOnly and SameSite=Lax settings. Never broaden its scope to `.mc-carney.com`; sibling applications must not share PHP session cookies. Session IDs and token hashes are never shown to the user.
+All state-changing routes use session-based CSRF protection. The platform cookie is named `__Host-mcc_session`, uses an empty cookie domain (host-only), Secure, HttpOnly and SameSite=Lax settings. Never broaden its scope to `.mc-carney.com`; sibling applications must not share PHP session cookies. Session IDs and token hashes are never shown to the user.
 
 ## Automatic revocation
 
