@@ -79,18 +79,20 @@ final class PlatformPrivilegedAccessService
 
         $this->db->transBegin();
         try {
+            $this->lockPlatformAdministratorRole();
             $this->assertPlatformAdministrator($actorUserId, $actorSessionToken);
-            $role = $this->db->table('access_roles')
-                ->where('id', $roleId)->where('scope_type', 'platform')
-                ->get()->getRowArray();
+            $role = $this->db->query(
+                'SELECT id, role_key, scope_type FROM access_roles WHERE id = ? AND scope_type = ? FOR UPDATE',
+                [$roleId, 'platform'],
+            )->getRowArray();
             if ($role === null) {
                 throw new PlatformAccessDenied('Only platform-scoped roles may be assigned through this service.');
             }
 
-            $target = $this->db->table('platform_users')
-                ->select('id')->where('id', $targetUserId)
-                ->where('account_status', 'active')->where('deleted_at', null)
-                ->get()->getRowArray();
+            $target = $this->db->query(
+                'SELECT id FROM platform_users WHERE id = ? AND account_status = ? AND deleted_at IS NULL FOR UPDATE',
+                [$targetUserId, 'active'],
+            )->getRowArray();
             if ($target === null || ! $this->hasMfaEnrolment($targetUserId)) {
                 throw new PlatformAccessDenied('The recipient must have an active account and MFA enrolled before receiving a platform role.');
             }
@@ -106,6 +108,7 @@ final class PlatformPrivilegedAccessService
             $this->db->table('platform_user_roles')->insert([
                 'user_id' => $targetUserId,
                 'role_id' => $roleId,
+                'assignment_key' => bin2hex(random_bytes(16)),
                 'assigned_by_user_id' => $actorUserId,
                 'assigned_at' => $now,
                 'revoked_at' => null,
@@ -134,10 +137,12 @@ final class PlatformPrivilegedAccessService
     ): void {
         $this->db->transBegin();
         try {
+            $this->lockPlatformAdministratorRole();
             $this->assertPlatformAdministrator($actorUserId, $actorSessionToken);
-            $role = $this->db->table('access_roles')
-                ->where('id', $roleId)->where('scope_type', 'platform')
-                ->get()->getRowArray();
+            $role = $this->db->query(
+                'SELECT id, role_key, scope_type FROM access_roles WHERE id = ? AND scope_type = ? FOR UPDATE',
+                [$roleId, 'platform'],
+            )->getRowArray();
             if ($role === null) {
                 throw new PlatformAccessDenied('Only platform-scoped roles may be revoked through this service.');
             }
@@ -176,16 +181,29 @@ final class PlatformPrivilegedAccessService
         }
     }
 
+    private function lockPlatformAdministratorRole(): void
+    {
+        $role = $this->db->query(
+            'SELECT id FROM access_roles WHERE role_key = ? AND scope_type = ? FOR UPDATE',
+            ['platform_admin', 'platform'],
+        )->getRowArray();
+        if ($role === null) {
+            throw new PlatformAccessDenied('The platform-administrator role is not configured.');
+        }
+    }
+
     private function writeAudit(int $actorUserId, string $eventKey, int $targetUserId, array $metadata, ?string $ipAddress, string $now): void
     {
+        // audit_events has a legacy unique key on (event_key, occurred_at).
+        // A random suffix preserves each event while metadata retains its stable type.
         $this->db->table('audit_events')->insert([
             'organisation_id' => null,
             'actor_user_id' => $actorUserId,
-            'event_key' => $eventKey,
+            'event_key' => $eventKey . '.' . bin2hex(random_bytes(8)),
             'subject_type' => 'platform_user',
             'subject_id' => (string) $targetUserId,
             'ip_hash' => is_string($ipAddress) && $ipAddress !== '' ? hash('sha256', $ipAddress) : null,
-            'metadata_json' => json_encode($metadata, JSON_THROW_ON_ERROR),
+            'metadata_json' => json_encode(['event_type' => $eventKey] + $metadata, JSON_THROW_ON_ERROR),
             'occurred_at' => $now,
         ]);
     }
