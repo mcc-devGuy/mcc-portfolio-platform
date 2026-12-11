@@ -72,14 +72,16 @@ final class FederatedIdentityService
         if ($userId < 1 || $subject === '' || strlen($subject) > 255
             || ! preg_match('/^[a-f0-9]{64}$/', $state)
             || ! preg_match('/^[a-f0-9]{64}$/', $nonce)
-            || ! $emailVerified
         ) {
             return false;
         }
 
         $this->assertActiveUser($userId);
         $now = date('Y-m-d H:i:s');
-        $email = $providerEmail === null ? null : mb_strtolower(trim($providerEmail), 'UTF-8');
+        // Provider email is retained only when the provider explicitly verified it.
+        $email = ! $emailVerified || $providerEmail === null
+            ? null
+            : mb_strtolower(trim($providerEmail), 'UTF-8');
         if ($email !== null && ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL))) {
             return false;
         }
