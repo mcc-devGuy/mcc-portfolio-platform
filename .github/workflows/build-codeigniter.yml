@@ -8,6 +8,7 @@ on:
       - feature/totp-mfa-and-recovery-codes
       - feature/privileged-mfa-session-assurance
       - feature/platform-privileged-role-governance
+      - feature/platform-role-specific-authorisation
   pull_request:
     branches:
       - main
