@@ -83,6 +83,22 @@ final class SupportCaseService
         return $case;
     }
 
+    /** Return only eligible support agents; this directory is not a general user search. */
+    public function listSupportAgents(int $actorId, ?string $sessionToken): array
+    {
+        $this->assertPermission($actorId, $sessionToken, 'support.cases.manage');
+        return $this->db->query(
+            'SELECT DISTINCT u.id, u.display_name, u.email
+             FROM platform_users u
+             INNER JOIN platform_user_roles pur ON pur.user_id = u.id AND pur.revoked_at IS NULL
+             INNER JOIN access_roles r ON r.id = pur.role_id AND r.role_key = ? AND r.scope_type = ?
+             INNER JOIN platform_user_mfa m ON m.user_id = u.id
+             WHERE u.account_status = ? AND u.deleted_at IS NULL
+             ORDER BY u.display_name ASC, u.id ASC',
+            ['support_agent', 'platform', 'active'],
+        )->getResultArray();
+    }
+
     public function assign(int $actorId, ?string $sessionToken, int $caseId, int $assigneeId, ?string $ipAddress = null): void
     {
         $this->assertPermission($actorId, $sessionToken, 'support.cases.manage');
