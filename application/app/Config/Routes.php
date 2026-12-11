@@ -5,6 +5,7 @@ use CodeIgniter\Router\RouteCollection;
 /** @var RouteCollection $routes */
 $routes->get('/', 'Home::index');
 
+// Public account entry points. CSRF remains mandatory for state changes.
 $routes->match(['get', 'post'], 'register', 'Auth::register', ['filter' => 'csrf']);
 $routes->match(['get', 'post'], 'login', 'Auth::login', ['filter' => 'csrf']);
 $routes->post('logout', 'Auth::logout', ['filter' => 'csrf']);
@@ -12,6 +13,8 @@ $routes->match(['get', 'post'], 'verify-email', 'Auth::verifyEmail', ['filter' =
 $routes->match(['get', 'post'], 'forgot-password', 'Auth::forgotPassword', ['filter' => 'csrf']);
 $routes->match(['get', 'post'], 'reset-password', 'Auth::resetPassword', ['filter' => 'csrf']);
 
+// Central platformAuth URI filters protect every account/* and workspace/*
+// route, including routes added later. Controller checks remain defence-in-depth.
 $routes->match(['get', 'post'], 'workspace/personal', 'Workspace::personal', ['filter' => 'csrf']);
 $routes->match(['get', 'post'], 'workspace/business', 'Workspace::business', ['filter' => 'csrf']);
 $routes->match(['get', 'post'], 'workspace/invite', 'Workspace::invite', ['filter' => 'csrf']);
@@ -26,6 +29,8 @@ $routes->post('account/identities/(:segment)/connect', 'AccountIdentities::conne
 $routes->get('account/identities/(:segment)/callback', 'AccountIdentities::callback/$1');
 $routes->post('account/identities/(:segment)/unlink', 'AccountIdentities::unlink/$1', ['filter' => 'csrf']);
 
+// OIDC sign-in initiation is public; its callback must remain reachable by
+// signed-out browsers and validates state, nonce, PKCE and provider claims.
 $routes->post('auth/external/(:segment)', 'ExternalAuthentication::start/$1', ['filter' => 'csrf']);
 $routes->get('auth/external/(:segment)/callback', 'ExternalAuthentication::callback/$1');
 
