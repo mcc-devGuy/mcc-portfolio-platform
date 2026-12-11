@@ -10,6 +10,7 @@ on:
       - feature/platform-privileged-role-governance
       - feature/platform-role-specific-authorisation
       - feature/platform-admin-backend-foundation
+      - feature/platform-admin-console
   pull_request:
     branches:
       - main
@@ -126,6 +127,7 @@ jobs:
           php spark platform:auth-filter-smoke
           php spark platform:mfa-smoke
           php spark platform:privileged-access-smoke
+          php spark platform:admin-console-smoke
       - name: Record build information
         working-directory: /tmp/mcc-app
         run: |
