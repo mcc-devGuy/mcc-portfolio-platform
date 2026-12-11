@@ -188,11 +188,12 @@ final class BillingReliabilityService
                 throw new DomainException('Only a subscription with a current paid period can enter renewal recovery.');
             }
             $payment = $this->db->query(
-                "SELECT id, status FROM payment_transactions
+                "SELECT id, status, currency_id FROM payment_transactions
                  WHERE id = ? AND organisation_id = ? AND subscription_id = ? FOR UPDATE",
                 [$paymentTransactionId, $organisationId, $subscriptionId],
             )->getRowArray();
-            if ($payment === null || $payment['status'] !== 'failed') {
+            if ($payment === null || $payment['status'] !== 'failed'
+                || (int) $payment['currency_id'] !== (int) $subscription['currency_id']) {
                 throw new DomainException('The renewal payment must already be recorded as failed.');
             }
 
@@ -432,7 +433,8 @@ final class BillingReliabilityService
                  WHERE id = ? AND organisation_id = ?',
                 [(int) $period['payment_transaction_id'], $organisationId],
             )->getRowArray();
-            if ($payment === null || ($payment['status'] !== 'succeeded' && $period['status'] === 'active')) {
+            if ($payment === null || ($payment['status'] !== 'succeeded' && $period['status'] === 'active')
+                || ($payment !== null && (int) $payment['currency_id'] !== (int) $subscription['currency_id'])) {
                 $issues[] = [
                     'type' => 'period_payment_mismatch',
                     'period_id' => (int) $period['id'],
@@ -562,7 +564,7 @@ final class BillingReliabilityService
     private function lockSubscription(int $organisationId, int $subscriptionId): array
     {
         $row = $this->db->query(
-            'SELECT id, organisation_id, status, current_period_end
+            'SELECT id, organisation_id, currency_id, status, current_period_end
              FROM subscriptions WHERE id = ? AND organisation_id = ? FOR UPDATE',
             [$subscriptionId, $organisationId],
         )->getRowArray();
