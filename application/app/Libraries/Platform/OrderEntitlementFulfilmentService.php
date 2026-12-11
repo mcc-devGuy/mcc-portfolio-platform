@@ -179,7 +179,7 @@ final class OrderEntitlementFulfilmentService
 
             try {
                 $snapshot = json_decode($item['entitlement_snapshot_json'], true, 512, JSON_THROW_ON_ERROR);
-            } catch (\\JsonException $e) {
+            } catch (\JsonException $e) {
                 throw new DomainException('The bundle entitlement snapshot is invalid.', 0, $e);
             }
 
