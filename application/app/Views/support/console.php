@@ -104,6 +104,27 @@
             <h3 data-i18n="assignmentHistory">Assignment history</h3>
             <div id="support-assignment-history"></div>
         </article>
+
+        <article class="support-card support-history support-notes">
+            <div class="support-notes-heading">
+                <div>
+                    <h3 data-i18n="internalNotes">Internal notes</h3>
+                    <p class="support-hint" data-i18n="internalNotesHint">Visible only to authorised support staff. Notes cannot be edited or deleted.</p>
+                </div>
+                <span class="support-internal-label" data-i18n="internalOnly">INTERNAL ONLY</span>
+            </div>
+            <div id="support-notes-list" class="support-notes-list" aria-live="polite">
+                <p class="support-hint" data-i18n="notesLoading">Loading internal notes…</p>
+            </div>
+            <form id="support-note-form" class="support-note-form" hidden>
+                <label for="support-note-body" data-i18n="addInternalNote">Add an internal note</label>
+                <textarea id="support-note-body" name="body" rows="4" maxlength="4000" required data-i18n-placeholder="notePlaceholder" placeholder="Record an internal handover or support observation."></textarea>
+                <div class="support-note-form-footer">
+                    <span id="support-note-count" class="support-hint">0 / 4000</span>
+                    <button type="submit" class="support-button primary" data-i18n="saveNote">Add note</button>
+                </div>
+            </form>
+        </article>
     </section>
 
     <p class="support-footnote" data-i18n="footnote">This workspace is separate from platform administration. It does not provide account impersonation, password resets or general customer-content browsing.</p>
