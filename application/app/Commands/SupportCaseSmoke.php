@@ -1,0 +1,157 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Commands;
+
+use App\Filters\PlatformRoleAuthorizationFilter;
+use App\Libraries\Platform\PlatformAccessDenied;
+use App\Libraries\Platform\SupportCaseService;
+use CodeIgniter\CLI\BaseCommand;
+use CodeIgniter\CLI\CLI;
+use RuntimeException;
+use Throwable;
+
+/** Integration smoke test for support case permissions, assignment and lifecycle. */
+final class SupportCaseSmoke extends BaseCommand
+{
+    protected $group = 'Testing';
+    protected $name = 'platform:support-case-smoke';
+    protected $description = 'Smoke-test permission-gated support case handling.';
+    protected $usage = 'platform:support-case-smoke';
+
+    public function run(array $params)
+    {
+        $db = db_connect();
+        $suffix = bin2hex(random_bytes(5));
+        $now = date('Y-m-d H:i:s');
+        $ids = [];
+        $orgId = 0;
+        $caseId = 0;
+        $token = bin2hex(random_bytes(32));
+        $service = new SupportCaseService($db);
+
+        try {
+            if (PlatformRoleAuthorizationFilter::resolvePermission('/support/cases', 'GET') !== 'support.cases.view'
+                || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/12', 'GET') !== 'support.cases.view'
+                || PlatformRoleAuthorizationFilter::resolvePermission('/support/cases/12/status', 'POST') !== 'support.cases.manage'
+                || PlatformRoleAuthorizationFilter::resolvePermission('/support/unknown', 'GET') !== null) {
+                throw new RuntimeException('Support route permission mapping is not specific or default-deny.');
+            }
+
+            foreach (['agent', 'requester'] as $label) {
+                $email = $label . '-' . $suffix . '@example.test';
+                $db->table('platform_users')->insert([
+                    'email' => $email, 'email_normalized' => $email,
+                    'display_name' => ucfirst($label) . ' ' . $suffix,
+                    'account_status' => 'active', 'email_verified_at' => $now,
+                    'session_version' => 1, 'created_at' => $now, 'updated_at' => $now,
+                ]);
+                $ids[$label] = (int) $db->insertID();
+            }
+
+            $db->table('organisations')->insert([
+                'organisation_type' => 'business',
+                'legal_name' => 'Support Smoke ' . $suffix,
+                'display_name' => 'Support Smoke ' . $suffix,
+                'organisation_status' => 'active',
+                'created_at' => $now, 'updated_at' => $now,
+            ]);
+            $orgId = (int) $db->insertID();
+
+            $db->table('organisation_memberships')->insert([
+                'organisation_id' => $orgId, 'user_id' => $ids['requester'],
+                'membership_status' => 'active', 'joined_at' => $now,
+                'created_at' => $now, 'updated_at' => $now,
+            ]);
+
+            $supportRole = $db->table('access_roles')->where('role_key', 'support_agent')
+                ->where('scope_type', 'platform')->get()->getRowArray();
+            if ($supportRole === null) {
+                throw new RuntimeException('The platform support-agent role is missing.');
+            }
+            $db->table('platform_user_roles')->insert([
+                'user_id' => $ids['agent'], 'role_id' => (int) $supportRole['id'],
+                'assignment_key' => bin2hex(random_bytes(16)),
+                'assigned_by_user_id' => null, 'assigned_at' => $now, 'revoked_at' => null,
+            ]);
+            $db->table('platform_user_mfa')->insert([
+                'user_id' => $ids['agent'], 'secret_ciphertext' => 'ci-only-placeholder',
+                'enabled_at' => $now, 'last_used_step' => null, 'failed_attempts' => 0,
+                'locked_until' => null, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+            $db->table('platform_user_sessions')->insert([
+                'user_id' => $ids['agent'], 'session_token_hash' => hash('sha256', $token),
+                'session_version' => 1, 'auth_method' => 'password', 'mfa_verified' => 1,
+                'created_at' => $now, 'last_seen_at' => $now,
+                'expires_at' => date('Y-m-d H:i:s', time() + 3600), 'revoked_at' => null,
+            ]);
+
+            $db->table('service_requests')->insert([
+                'organisation_id' => $orgId, 'requested_by_user_id' => $ids['requester'],
+                'related_product_id' => null, 'related_assessment_id' => null,
+                'service_type' => 'platform_access', 'request_status' => 'new',
+                'description' => 'Support workflow test description ' . $suffix,
+                'created_at' => $now, 'updated_at' => $now,
+            ]);
+            $caseId = (int) $db->insertID();
+
+            $page = $service->listCases($ids['agent'], $token, 1, 10, 'new', $suffix);
+            if ($page['total'] !== 1 || (int) $page['items'][0]['id'] !== $caseId
+                || array_key_exists('description', $page['items'][0])) {
+                throw new RuntimeException('The support queue returned unexpected fields or omitted the test case.');
+            }
+            $detail = $service->getCase($ids['agent'], $token, $caseId);
+            if (! str_contains((string) $detail['description'], $suffix)) {
+                throw new RuntimeException('The support case detail did not return the service-request description.');
+            }
+
+            $service->assign($ids['agent'], $token, $caseId, $ids['agent'], '127.0.0.1');
+            $activeAssignment = $db->table('support_case_assignments')
+                ->where('service_request_id', $caseId)->where('unassigned_at', null)->get()->getRowArray();
+            if ($activeAssignment === null || (int) $activeAssignment['assigned_to_user_id'] !== $ids['agent']) {
+                throw new RuntimeException('The support case was not assigned to the support agent.');
+            }
+
+            $service->changeStatus($ids['agent'], $token, $caseId, 'open', '127.0.0.1');
+            $service->changeStatus($ids['agent'], $token, $caseId, 'pending_customer', '127.0.0.1');
+            $service->changeStatus($ids['agent'], $token, $caseId, 'resolved', '127.0.0.1');
+            $service->changeStatus($ids['agent'], $token, $caseId, 'closed', '127.0.0.1');
+            try {
+                $service->changeStatus($ids['agent'], $token, $caseId, 'open', '127.0.0.1');
+                throw new RuntimeException('A closed support case was reopened without an explicit lifecycle rule.');
+            } catch (\InvalidArgumentException) {
+                // Closed is terminal in this workflow.
+            }
+
+            $auditCount = $db->table('audit_events')->where('organisation_id', $orgId)
+                ->where('subject_type', 'service_request')->where('subject_id', (string) $caseId)
+                ->countAllResults();
+            if ($auditCount !== 5) {
+                throw new RuntimeException('Support assignment and status changes were not all audited.');
+            }
+
+            CLI::write('Support case smoke test passed: MFA permission gate, scoped queue, assignment history, lifecycle transitions and audit.', 'green');
+        } catch (Throwable $e) {
+            CLI::error($e->getMessage());
+            throw $e;
+        } finally {
+            if ($caseId > 0) {
+                $db->table('support_case_assignments')->where('service_request_id', $caseId)->delete();
+                $db->table('audit_events')->where('subject_type', 'service_request')->where('subject_id', (string) $caseId)->delete();
+                $db->table('service_requests')->where('id', $caseId)->delete();
+            }
+            if ($orgId > 0) {
+                $db->table('organisation_memberships')->where('organisation_id', $orgId)->delete();
+                $db->table('organisations')->where('id', $orgId)->delete();
+            }
+            if ($ids !== []) {
+                $db->table('platform_user_sessions')->whereIn('user_id', array_values($ids))->delete();
+                $db->table('platform_user_mfa_recovery_codes')->whereIn('user_id', array_values($ids))->delete();
+                $db->table('platform_user_mfa')->whereIn('user_id', array_values($ids))->delete();
+                $db->table('platform_user_roles')->whereIn('user_id', array_values($ids))->delete();
+                $db->table('platform_users')->whereIn('id', array_values($ids))->delete();
+            }
+        }
+    }
+}
