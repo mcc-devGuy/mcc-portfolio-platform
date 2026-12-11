@@ -47,7 +47,8 @@
             internalNotes:'Internal notes',internalNotesHint:'Visible only to authorised support staff. Notes cannot be edited or deleted.',
             internalOnly:'INTERNAL ONLY',notesLoading:'Loading internal notes…',noNotes:'No internal notes yet.',
             addInternalNote:'Add an internal note',notePlaceholder:'Record an internal handover or support observation.',
-            saveNote:'Add note',noteSuccess:'Internal note added.',noteError:'The note could not be saved. Refresh and try again.'
+            saveNote:'Add note',noteSuccess:'Internal note added.',noteError:'The note could not be saved. Refresh and try again.',
+            conversation:'Customer conversation',conversationHint:'Visible to the customer and authorised support staff. Keep internal observations in the separate internal notes area.',customerVisible:'CUSTOMER VISIBLE',messagesLoading:'Loading conversation…',noMessages:'No messages yet.',replyToCustomer:'Reply to customer',replyPlaceholder:'Write a customer-visible reply.',sendReply:'Send reply',replySuccess:'Customer reply sent.',replyError:'The reply could not be sent. Check whether the case is closed.',customer:'Customer',supportTeam:'Support team'
         },
         de: {
             back:'Zur Plattform',signOut:'Abmelden',eyebrow:'MCCARNEY · SERVICE OPERATIONS',title:'Support-Arbeitsbereich',
