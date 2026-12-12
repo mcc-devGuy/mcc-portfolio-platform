@@ -235,6 +235,15 @@ final class AssessmentExecutionService
         if ($row === null) {
             throw new DomainException('Assessment session is unavailable.');
         }
+        $membership = $this->db->query(
+            "SELECT m.user_id FROM organisation_memberships m JOIN platform_users u ON u.id = m.user_id
+             WHERE m.organisation_id = ? AND m.user_id = ? AND m.membership_status = 'active'
+               AND u.account_status = 'active' AND u.deleted_at IS NULL",
+            [$organisationId, $userId]
+        )->getRowArray();
+        if ($membership === null) {
+            throw new DomainException('An active organisation membership is required.');
+        }
         return $row;
     }
 
@@ -248,9 +257,12 @@ final class AssessmentExecutionService
             throw new DomainException('Assessment session is unavailable.');
         }
         $this->assertSessionOpen($row);
-        $membership = $this->db->table('organisation_memberships')->select('user_id')
-            ->where('organisation_id', $organisationId)->where('user_id', $userId)
-            ->where('membership_status', 'active')->get()->getRowArray();
+        $membership = $this->db->query(
+            "SELECT m.user_id FROM organisation_memberships m JOIN platform_users u ON u.id = m.user_id
+             WHERE m.organisation_id = ? AND m.user_id = ? AND m.membership_status = 'active'
+               AND u.account_status = 'active' AND u.deleted_at IS NULL",
+            [$organisationId, $userId]
+        )->getRowArray();
         if ($membership === null) {
             throw new DomainException('An active organisation membership is required.');
         }
