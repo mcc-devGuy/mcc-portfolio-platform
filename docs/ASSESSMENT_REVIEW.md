@@ -8,7 +8,7 @@ This increment adds the first tenant-scoped human-review workflow for submitted 
 - The assigner and reviewer must be active members of the same organisation.
 - The assigner and reviewer must hold the `assessment.review.manage` permission for the relevant product (through an organisation role or an explicit product-scoped role).
 - A reviewer can retrieve only the sessions explicitly assigned to that reviewer.
-- Reviewers must start an assignment before completing it.
+- Reviewers must start an assignment before completing it. An authorised organisation reviewer can cancel an open assignment so a later review round can be assigned.
 - A completed review is stored as an immutable, versioned result snapshot.
 - Re-review creates a new assignment round and a new result version; historical snapshots are retained.
 - Reviewer findings are observations with controlled severity labels. The result records the submitted-answer SHA-256 digest so the reviewed answer set can be identified.
