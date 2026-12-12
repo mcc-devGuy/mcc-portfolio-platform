@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\\Libraries\\Platform;
+namespace App\Libraries\Platform;
 
-use CodeIgniter\\Database\\BaseConnection;
+use CodeIgniter\Database\BaseConnection;
 use DomainException;
 use InvalidArgumentException;
 use RuntimeException;
@@ -79,7 +79,7 @@ final class AssessmentReviewService
             ]);
             $this->commitOrFail();
             return $assignmentId;
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             $this->db->transRollback();
             throw $e;
         }
@@ -132,7 +132,7 @@ final class AssessmentReviewService
                 'assignment_id' => $assignmentId,
             ]);
             $this->commitOrFail();
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             $this->db->transRollback();
             throw $e;
         }
@@ -266,7 +266,7 @@ final class AssessmentReviewService
             ]);
             $this->commitOrFail();
             return $resultId;
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             $this->db->transRollback();
             throw $e;
         }
