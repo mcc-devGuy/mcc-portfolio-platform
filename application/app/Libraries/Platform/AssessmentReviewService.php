@@ -30,7 +30,7 @@ final class AssessmentReviewService
             throw new InvalidArgumentException('Valid, distinct assigner and reviewer accounts are required.');
         }
 
-        $this->assertReviewPermission($organisationId, $assignedByUserId, null);
+        $this->assertActiveMembership($organisationId, $assignedByUserId);
         $this->assertActiveMembership($organisationId, $reviewerUserId);
 
         $this->db->transBegin();
@@ -89,9 +89,8 @@ final class AssessmentReviewService
     public function listMyAssignments(int $organisationId, int $reviewerUserId): array
     {
         $this->assertActiveMembership($organisationId, $reviewerUserId);
-        $this->assertReviewPermission($organisationId, $reviewerUserId, null);
 
-        return $this->db->table('platform_assessment_review_assignments a')
+        $rows = $this->db->table('platform_assessment_review_assignments a')
             ->select('a.id, a.session_id, a.review_round, a.status, a.assigned_at, a.started_at,
                       s.product_id, s.template_id, s.template_version_id, s.submitted_at')
             ->join('platform_assessment_sessions s', 's.id = a.session_id AND s.organisation_id = a.organisation_id')
@@ -102,6 +101,14 @@ final class AssessmentReviewService
             ->orderBy('a.assigned_at', 'ASC')
             ->orderBy('a.id', 'ASC')
             ->get()->getResultArray();
+
+        return array_values(array_filter($rows, function (array $row) use ($organisationId, $reviewerUserId): bool {
+            return $this->authorisation->hasPermission(
+                new TenantContext($reviewerUserId, $organisationId),
+                'assessment.review.manage',
+                (int) $row['product_id'],
+            );
+        }));
     }
 
     public function startReview(int $organisationId, int $assignmentId, int $reviewerUserId): void
