@@ -25,6 +25,7 @@ on:
       - feature/billing-reliability-reconciliation
       - feature/assessment-definition-foundation
       - feature/versioned-assessment-template-catalogue
+      - feature/assessment-execution-foundation
   pull_request:
     branches:
       - main
@@ -130,7 +131,7 @@ jobs:
           database.default.port = 3306
           EOF
           php spark migrate
-          php -r '$db = new mysqli("127.0.0.1", "ci", "ci", "mcc_platform_test"); $count = (int) $db->query("SELECT COUNT(*) FROM migrations WHERE version IN (20261211000100, 20261211000200, 20261211000300, 20261211000400, 20261211000500, 20261211000600, 20261211000700, 20261211000800, 20261211000900, 20261211001000, 20261211001100, 20261211001200, 20261211001300, 20261211001400, 20261211001500, 20261211001600, 20261211001700, 20261211001800, 20261211001900, 20261211002000, 20261211002100)")->fetch_row()[0]; if ($count !== 21) { fwrite(STDERR, "Expected 21 completed migrations, got {$count}\\n"); exit(1); } echo "All twenty-one migrations applied to MySQL.\\n";'
+          php -r '$db = new mysqli("127.0.0.1", "ci", "ci", "mcc_platform_test"); $count = (int) $db->query("SELECT COUNT(*) FROM migrations WHERE version IN (20261211000100, 20261211000200, 20261211000300, 20261211000400, 20261211000500, 20261211000600, 20261211000700, 20261211000800, 20261211000900, 20261211001000, 20261211001100, 20261211001200, 20261211001300, 20261211001400, 20261211001500, 20261211001600, 20261211001700, 20261211001800, 20261211001900, 20261211002000, 20261211002100, 20261211002200)")->fetch_row()[0]; if ($count !== 22) { fwrite(STDERR, "Expected 22 completed migrations, got {$count}\\n"); exit(1); } echo "All twenty-two migrations applied to MySQL.\\n";'
           php spark db:seed PlatformReferenceSeeder
           php spark migrate:status
           php app/Tests/Database/TenantIsolationSmoke.php
@@ -156,6 +157,7 @@ jobs:
           php spark platform:billing-reliability-smoke
           php spark platform:assessment-definition-smoke
           php spark platform:assessment-template-catalogue-smoke
+          php spark platform:assessment-execution-smoke
 
       - name: Record build information
         working-directory: /tmp/mcc-app
