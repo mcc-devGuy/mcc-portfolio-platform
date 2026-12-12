@@ -173,7 +173,7 @@ class PlatformReferenceSeeder extends Seeder
         $permissions = [
             'platform.manage', 'organisation.view', 'organisation.manage',
             'organisation.members.manage', 'product.access', 'product.manage',
-            'assessment.create', 'assessment.view', 'assessment.export',
+            'assessment.create', 'assessment.view', 'assessment.export', 'assessment.review.manage',
             'partner.relationship.manage', 'partner.client.view',
             'partner.assessment.manage', 'billing.view', 'billing.manage',
             'course.enrol', 'course.manage', 'service.request',
@@ -211,13 +211,13 @@ class PlatformReferenceSeeder extends Seeder
             ],
             'organisation_owner' => [
                 'organisation.view', 'organisation.manage', 'organisation.members.manage',
-                'product.access', 'assessment.create', 'assessment.view', 'assessment.export',
+                'product.access', 'assessment.create', 'assessment.view', 'assessment.export', 'assessment.review.manage',
                 'partner.relationship.manage', 'billing.view', 'billing.manage',
                 'course.enrol', 'service.request', 'audit.view',
             ],
             'organisation_admin' => [
                 'organisation.view', 'organisation.members.manage', 'product.access',
-                'assessment.create', 'assessment.view', 'assessment.export',
+                'assessment.create', 'assessment.view', 'assessment.export', 'assessment.review.manage',
                 'billing.view', 'course.enrol', 'service.request',
             ],
             'organisation_member' => [
@@ -234,7 +234,7 @@ class PlatformReferenceSeeder extends Seeder
                 'partner.assessment.manage', 'course.enrol', 'service.request',
             ],
             'product_manager' => [
-                'product.manage', 'assessment.view', 'course.manage',
+                'product.manage', 'assessment.view', 'assessment.review.manage', 'course.manage',
             ],
         ];
 
