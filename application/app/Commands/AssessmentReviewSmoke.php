@@ -202,6 +202,21 @@ final class AssessmentReviewSmoke extends BaseCommand
                 throw new RuntimeException('Tenant-scoped result history did not return the immutable snapshot.');
             }
 
+            $nextAssignmentId = $review->assignReviewer(
+                $organisationId, $sessionId, $userIds['assigner'], $userIds['reviewer']
+            );
+            $nextAssignment = $db->table('platform_assessment_review_assignments')
+                ->where('id', $nextAssignmentId)->where('organisation_id', $organisationId)->get()->getRowArray();
+            if ($nextAssignment === null || (int) $nextAssignment['review_round'] !== 2) {
+                throw new RuntimeException('A subsequent review did not receive the next review round.');
+            }
+            $review->cancelAssignment($organisationId, $nextAssignmentId, $userIds['assigner']);
+            $cancelled = $db->table('platform_assessment_review_assignments')
+                ->where('id', $nextAssignmentId)->where('organisation_id', $organisationId)->get()->getRowArray();
+            if ($cancelled === null || $cancelled['status'] !== 'cancelled' || $cancelled['cancelled_at'] === null) {
+                throw new RuntimeException('An open review assignment could not be cancelled.');
+            }
+
             CLI::write('Assessment review smoke test passed: permission-gated reviewer assignment, assigned-reviewer-only answer access, review lifecycle, immutable versioned result snapshot and tenant-scoped history.', 'green');
         } finally {
             if ($sessionId > 0) {
