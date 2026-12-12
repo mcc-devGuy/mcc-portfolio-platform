@@ -40,7 +40,7 @@ final class AssessmentTemplateCatalogueService
             }
 
             $now = date('Y-m-d H:i:s');
-            $this->db->table('assessment_templates')->insert([
+            $this->db->table('platform_assessment_templates')->insert([
                 'product_id' => $productId,
                 'template_key' => $templateKey,
                 'status' => 'draft',
@@ -68,11 +68,11 @@ final class AssessmentTemplateCatalogueService
 
         $this->db->transBegin();
         try {
-            $template = $this->db->query('SELECT id, status FROM assessment_templates WHERE id = ? FOR UPDATE', [$templateId])->getRowArray();
+            $template = $this->db->query('SELECT id, status FROM platform_assessment_templates WHERE id = ? FOR UPDATE', [$templateId])->getRowArray();
             if ($template === null || $template['status'] === 'retired') {
                 throw new DomainException('Template does not exist or is retired.');
             }
-            $row = $this->db->query('SELECT COALESCE(MAX(version_number), 0) AS max_version FROM assessment_template_versions WHERE template_id = ?', [$templateId])->getRowArray();
+            $row = $this->db->query('SELECT COALESCE(MAX(version_number), 0) AS max_version FROM platform_assessment_template_versions WHERE template_id = ?', [$templateId])->getRowArray();
             $version = ((int) ($row['max_version'] ?? 0)) + 1;
             $id = $this->insertVersion($templateId, $version, $title, $description, $definition, $actorUserId, date('Y-m-d H:i:s'));
             $this->assertTransaction();
@@ -87,8 +87,8 @@ final class AssessmentTemplateCatalogueService
     {
         $this->db->transBegin();
         try {
-            $template = $this->db->query('SELECT id, status FROM assessment_templates WHERE id = ? FOR UPDATE', [$templateId])->getRowArray();
-            $version = $this->db->query('SELECT * FROM assessment_template_versions WHERE id = ? AND template_id = ? FOR UPDATE', [$versionId, $templateId])->getRowArray();
+            $template = $this->db->query('SELECT id, status FROM platform_assessment_templates WHERE id = ? FOR UPDATE', [$templateId])->getRowArray();
+            $version = $this->db->query('SELECT * FROM platform_assessment_template_versions WHERE id = ? AND template_id = ? FOR UPDATE', [$versionId, $templateId])->getRowArray();
             if ($template === null || $template['status'] === 'retired' || $version === null) {
                 throw new DomainException('Template version is unavailable.');
             }
@@ -101,12 +101,12 @@ final class AssessmentTemplateCatalogueService
                 throw new DomainException('Definition integrity check failed.');
             }
 
-            $this->db->table('assessment_template_versions')->where('id', $versionId)->where('template_id', $templateId)->update([
+            $this->db->table('platform_assessment_template_versions')->where('id', $versionId)->where('template_id', $templateId)->update([
                 'status' => 'published',
                 'published_by_user_id' => $actorUserId,
                 'published_at' => date('Y-m-d H:i:s'),
             ]);
-            $this->db->table('assessment_templates')->where('id', $templateId)->update([
+            $this->db->table('platform_assessment_templates')->where('id', $templateId)->update([
                 'status' => 'published',
                 'updated_at' => date('Y-m-d H:i:s'),
             ]);
@@ -121,11 +121,11 @@ final class AssessmentTemplateCatalogueService
     {
         $this->db->transBegin();
         try {
-            $template = $this->db->query('SELECT id FROM assessment_templates WHERE id = ? FOR UPDATE', [$templateId])->getRowArray();
+            $template = $this->db->query('SELECT id FROM platform_assessment_templates WHERE id = ? FOR UPDATE', [$templateId])->getRowArray();
             if ($template === null) {
                 throw new DomainException('Template does not exist.');
             }
-            $this->db->table('assessment_templates')->where('id', $templateId)->update([
+            $this->db->table('platform_assessment_templates')->where('id', $templateId)->update([
                 'status' => 'retired',
                 'updated_at' => date('Y-m-d H:i:s'),
             ]);
@@ -140,7 +140,7 @@ final class AssessmentTemplateCatalogueService
     private function insertVersion(int $templateId, int $version, array $title, ?array $description, array $definition, ?int $actorUserId, string $now): int
     {
         $definitionJson = json_encode($definition, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        $this->db->table('assessment_template_versions')->insert([
+        $this->db->table('platform_assessment_template_versions')->insert([
             'template_id' => $templateId,
             'version_number' => $version,
             'schema_version' => (int) $definition['schema_version'],
