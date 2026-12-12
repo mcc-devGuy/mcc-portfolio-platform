@@ -185,10 +185,17 @@ final class AssessmentTemplateCatalogueService
     private function assertTransaction(): void
     {
         if ($this->db->transStatus() === false) {
-            $this->db->transRollback();
+            // Capture the driver error before rollback: rollback may clear the
+            // connection's last-error state and hide the original failed query.
             $error = $this->db->error();
             $detail = is_array($error) ? trim((string) ($error['message'] ?? '')) : '';
-            throw new RuntimeException('Assessment template catalogue transaction failed.' . ($detail !== '' ? ' Database: ' . $detail : ''));
+            $code = is_array($error) ? (int) ($error['code'] ?? 0) : 0;
+            $this->db->transRollback();
+            throw new RuntimeException(
+                'Assessment template catalogue transaction failed.'
+                . ($code !== 0 ? ' Driver code: ' . $code . '.' : '')
+                . ($detail !== '' ? ' Database: ' . $detail : ' Database driver returned no error detail.')
+            );
         }
         $this->db->transCommit();
     }
