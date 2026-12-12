@@ -138,6 +138,41 @@ final class AssessmentReviewService
         }
     }
 
+    /** A permitted organisation reviewer can release an assignment for a later review round. */
+    public function cancelAssignment(int $organisationId, int $assignmentId, int $actorUserId): void
+    {
+        $this->db->transBegin();
+        try {
+            $assignment = $this->db->query(
+                'SELECT * FROM platform_assessment_review_assignments
+                 WHERE id = ? AND organisation_id = ? FOR UPDATE',
+                [$assignmentId, $organisationId]
+            )->getRowArray();
+            if ($assignment === null || ! in_array($assignment['status'], ['assigned', 'in_review'], true)) {
+                throw new DomainException('Only an open review assignment can be cancelled.');
+            }
+            $session = $this->submittedSession($organisationId, (int) $assignment['session_id']);
+            $this->assertActiveMembership($organisationId, $actorUserId);
+            $this->assertReviewPermission($organisationId, $actorUserId, (int) $session['product_id']);
+
+            $now = date('Y-m-d H:i:s');
+            $this->db->table('platform_assessment_review_assignments')->where('id', $assignmentId)
+                ->where('organisation_id', $organisationId)->update([
+                    'status' => 'cancelled',
+                    'cancelled_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            $this->audit($organisationId, $actorUserId, 'assessment.review.cancelled', (int) $assignment['session_id'], [
+                'assignment_id' => $assignmentId,
+                'previous_reviewer_user_id' => (int) $assignment['assigned_reviewer_user_id'],
+            ]);
+            $this->commitOrFail();
+        } catch (\\Throwable $e) {
+            $this->db->transRollback();
+            throw $e;
+        }
+    }
+
     /** Reviewer-only access to the submitted answer package. */
     public function getReviewPackage(int $organisationId, int $assignmentId, int $reviewerUserId): array
     {
