@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\\Commands;
+namespace App\Commands;
 
-use App\\Libraries\\Platform\\AssessmentExecutionService;
-use App\\Libraries\\Platform\\AssessmentReviewService;
-use App\\Libraries\\Platform\\AssessmentTemplateCatalogueService;
-use App\\Libraries\\Platform\\PlatformAccessDenied;
-use CodeIgniter\\CLI\\BaseCommand;
-use CodeIgniter\\CLI\\CLI;
+use App\Libraries\Platform\AssessmentExecutionService;
+use App\Libraries\Platform\AssessmentReviewService;
+use App\Libraries\Platform\AssessmentTemplateCatalogueService;
+use App\Libraries\Platform\PlatformAccessDenied;
+use CodeIgniter\CLI\BaseCommand;
+use CodeIgniter\CLI\CLI;
 use DomainException;
 use RuntimeException;
 
