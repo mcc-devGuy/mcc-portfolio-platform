@@ -24,6 +24,15 @@ final class AssessmentTemplateCatalogueSmoke extends BaseCommand
             throw new RuntimeException('Reference product is required for catalogue smoke test.');
         }
 
+        $columns = $db->getFieldNames('assessment_template_versions');
+        if (! in_array('version_number', $columns, true)) {
+            throw new RuntimeException(
+                'Assessment template schema mismatch: assessment_template_versions columns are '
+                . implode(', ', $columns)
+            );
+        }
+        CLI::write('Catalogue schema verified: assessment_template_versions.version_number exists.', 'green');
+
         $key = 'ci_catalogue_' . strtolower(bin2hex(random_bytes(5)));
         $definition = [
             'schema_version' => 1,
