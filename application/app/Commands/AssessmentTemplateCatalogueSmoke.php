@@ -24,14 +24,14 @@ final class AssessmentTemplateCatalogueSmoke extends BaseCommand
             throw new RuntimeException('Reference product is required for catalogue smoke test.');
         }
 
-        $columns = $db->getFieldNames('assessment_template_versions');
+        $columns = $db->getFieldNames('platform_assessment_template_versions');
         if (! in_array('version_number', $columns, true)) {
             throw new RuntimeException(
-                'Assessment template schema mismatch: assessment_template_versions columns are '
+                'Assessment template schema mismatch: platform_assessment_template_versions columns are '
                 . implode(', ', $columns)
             );
         }
-        CLI::write('Catalogue schema verified: assessment_template_versions.version_number exists.', 'green');
+        CLI::write('Catalogue schema verified: platform_assessment_template_versions.version_number exists.', 'green');
 
         $key = 'ci_catalogue_' . strtolower(bin2hex(random_bytes(5)));
         $definition = [
@@ -51,13 +51,13 @@ final class AssessmentTemplateCatalogueSmoke extends BaseCommand
         $templateId = $service->createTemplate((int) $product['id'], $key,
             ['de' => 'CI Katalogtest', 'en' => 'CI catalogue test'],
             ['de' => 'Nur für CI', 'en' => 'CI only'], $definition);
-        $first = $db->table('assessment_template_versions')->where('template_id', $templateId)->get()->getRowArray();
+        $first = $db->table('platform_assessment_template_versions')->where('template_id', $templateId)->get()->getRowArray();
         if ($first === null || $first['status'] !== 'draft' || (int) $first['version_number'] !== 1) {
             throw new RuntimeException('Initial template version was not stored as draft version 1.');
         }
 
         $service->publishVersion($templateId, (int) $first['id'], null);
-        $published = $db->table('assessment_template_versions')->where('id', (int) $first['id'])->get()->getRowArray();
+        $published = $db->table('platform_assessment_template_versions')->where('id', (int) $first['id'])->get()->getRowArray();
         if ($published === null || $published['status'] !== 'published' || $published['published_at'] === null) {
             throw new RuntimeException('Template version was not published.');
         }
@@ -65,15 +65,15 @@ final class AssessmentTemplateCatalogueSmoke extends BaseCommand
         $definition['questions'][0]['label']['de'] = 'Neuer Reifegrad';
         $secondId = $service->createDraftVersion($templateId,
             ['de' => 'Neue Version', 'en' => 'New version'], null, $definition);
-        $second = $db->table('assessment_template_versions')->where('id', $secondId)->get()->getRowArray();
-        $firstAfter = $db->table('assessment_template_versions')->where('id', (int) $first['id'])->get()->getRowArray();
+        $second = $db->table('platform_assessment_template_versions')->where('id', $secondId)->get()->getRowArray();
+        $firstAfter = $db->table('platform_assessment_template_versions')->where('id', (int) $first['id'])->get()->getRowArray();
         if ($second === null || (int) $second['version_number'] !== 2 || $second['status'] !== 'draft'
             || $firstAfter === null || $firstAfter['status'] !== 'published') {
             throw new RuntimeException('New draft altered the published historical version.');
         }
 
         $service->retireTemplate($templateId);
-        $retired = $db->table('assessment_templates')->where('id', $templateId)->get()->getRowArray();
+        $retired = $db->table('platform_assessment_templates')->where('id', $templateId)->get()->getRowArray();
         if ($retired === null || $retired['status'] !== 'retired') {
             throw new RuntimeException('Template retirement failed.');
         }
