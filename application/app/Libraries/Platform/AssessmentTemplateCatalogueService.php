@@ -97,7 +97,7 @@ final class AssessmentTemplateCatalogueService
             }
             $definition = json_decode((string) $version['definition_json'], true, 512, JSON_THROW_ON_ERROR);
             $this->assertDefinition($definition);
-            if (! hash_equals((string) $version['content_sha256'], hash('sha256', (string) $version['definition_json']))) {
+            if (! hash_equals((string) $version['content_sha256'], hash('sha256', $this->canonicalJson($definition)))) {
                 throw new DomainException('Definition integrity check failed.');
             }
 
@@ -139,7 +139,7 @@ final class AssessmentTemplateCatalogueService
 
     private function insertVersion(int $templateId, int $version, array $title, ?array $description, array $definition, ?int $actorUserId, string $now): int
     {
-        $definitionJson = json_encode($definition, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $definitionJson = $this->canonicalJson($definition);
         $this->db->table('platform_assessment_template_versions')->insert([
             'template_id' => $templateId,
             'version_number' => $version,
@@ -153,6 +153,27 @@ final class AssessmentTemplateCatalogueService
             'created_at' => $now,
         ]);
         return (int) $this->db->insertID();
+    }
+
+    /**
+     * MySQL normalises JSON storage, so hash a deterministic semantic encoding
+     * rather than the original input byte sequence.
+     */
+    private function canonicalJson(array $value): string
+    {
+        $normalise = static function (array $items) use (&$normalise): array {
+            foreach ($items as $key => $item) {
+                if (is_array($item)) {
+                    $items[$key] = $normalise($item);
+                }
+            }
+            if (! array_is_list($items)) {
+                ksort($items, SORT_STRING);
+            }
+            return $items;
+        };
+
+        return json_encode($normalise($value), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     }
 
     private function assertDefinition(array $definition): void
