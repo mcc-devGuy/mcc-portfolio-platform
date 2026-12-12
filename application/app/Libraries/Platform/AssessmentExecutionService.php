@@ -33,7 +33,7 @@ final class AssessmentExecutionService
         if (min($organisationId, $userId, $productId, $templateId, $versionId, $localeId) < 1) {
             throw new InvalidArgumentException('Assessment session identifiers must be positive.');
         }
-        if ($expiresAt !== null && strtotime($expiresAt) === false) {
+        if ($expiresAt !== null && (strtotime($expiresAt) === false || strtotime($expiresAt) <= time())) {
             throw new InvalidArgumentException('Session expiry must be a valid date/time.');
         }
 
@@ -42,8 +42,10 @@ final class AssessmentExecutionService
             $membership = $this->db->query(
                 "SELECT m.user_id FROM organisation_memberships m
                  JOIN organisations o ON o.id = m.organisation_id
+                 JOIN platform_users u ON u.id = m.user_id
                  WHERE m.organisation_id = ? AND m.user_id = ?
                    AND m.membership_status = 'active' AND o.organisation_status = 'active'
+                   AND u.account_status = 'active' AND u.deleted_at IS NULL
                  FOR UPDATE",
                 [$organisationId, $userId]
             )->getRowArray();
