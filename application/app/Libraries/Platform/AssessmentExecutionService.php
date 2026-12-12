@@ -299,7 +299,8 @@ final class AssessmentExecutionService
             'boolean' => is_bool($answer),
             'single_choice' => is_string($answer) && $this->hasChoice($question, $answer),
             'multi_choice' => is_array($answer) && array_is_list($answer)
-                && count($answer) <= 30 && count($answer) === count(array_unique($answer))
+                && count($answer) <= 30 && count(array_filter($answer, 'is_string')) === count($answer)
+                && count($answer) === count(array_unique($answer))
                 && array_reduce($answer, fn (bool $carry, mixed $item): bool => $carry && is_string($item) && $this->hasChoice($question, $item), true),
             'number' => (is_int($answer) || is_float($answer)) && is_finite((float) $answer)
                 && (! isset($question['minimum']) || $answer >= $question['minimum'])
