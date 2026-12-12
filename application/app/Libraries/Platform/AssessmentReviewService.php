@@ -167,7 +167,7 @@ final class AssessmentReviewService
                 'previous_reviewer_user_id' => (int) $assignment['assigned_reviewer_user_id'],
             ]);
             $this->commitOrFail();
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             $this->db->transRollback();
             throw $e;
         }
