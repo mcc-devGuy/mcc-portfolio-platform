@@ -11,7 +11,7 @@ final class CreateAssessmentTemplateCatalogue extends Migration
 {
     public function up()
     {
-        $this->db->query("CREATE TABLE assessment_templates (
+        $this->createTable("CREATE TABLE platform_assessment_templates (
             id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
             product_id BIGINT UNSIGNED NOT NULL,
             template_key VARCHAR(100) NOT NULL,
@@ -26,9 +26,9 @@ final class CreateAssessmentTemplateCatalogue extends Migration
             CONSTRAINT fk_assessment_template_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT,
             CONSTRAINT fk_assessment_template_creator FOREIGN KEY (created_by_user_id) REFERENCES platform_users(id) ON DELETE SET NULL,
             CONSTRAINT chk_assessment_template_status CHECK (status IN ('draft', 'published', 'retired'))
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci", "platform_assessment_templates");
 
-        $this->db->query("CREATE TABLE assessment_template_versions (
+        $this->createTable("CREATE TABLE platform_assessment_template_versions (
             id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
             template_id BIGINT UNSIGNED NOT NULL,
             version_number INT UNSIGNED NOT NULL,
@@ -46,18 +46,27 @@ final class CreateAssessmentTemplateCatalogue extends Migration
             UNIQUE KEY uq_assessment_template_version (template_id, version_number),
             UNIQUE KEY uq_assessment_template_version_id (id, template_id),
             KEY idx_assessment_template_version_status (template_id, status, version_number),
-            CONSTRAINT fk_assessment_version_template FOREIGN KEY (template_id) REFERENCES assessment_templates(id) ON DELETE RESTRICT,
+            CONSTRAINT fk_assessment_version_template FOREIGN KEY (template_id) REFERENCES platform_assessment_templates(id) ON DELETE RESTRICT,
             CONSTRAINT fk_assessment_version_creator FOREIGN KEY (created_by_user_id) REFERENCES platform_users(id) ON DELETE SET NULL,
             CONSTRAINT fk_assessment_version_publisher FOREIGN KEY (published_by_user_id) REFERENCES platform_users(id) ON DELETE SET NULL,
             CONSTRAINT chk_assessment_version_status CHECK (status IN ('draft', 'published', 'retired')),
             CONSTRAINT chk_assessment_version_number CHECK (version_number > 0),
             CONSTRAINT chk_assessment_schema_version CHECK (schema_version > 0)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci", "platform_assessment_template_versions");
+    }
+
+    private function createTable(string $sql, string $table): void
+    {
+        if ($this->db->query($sql) === false) {
+            $error = $this->db->error();
+            $detail = is_array($error) ? trim((string) ($error['message'] ?? '')) : '';
+            throw new \RuntimeException('Unable to create ' . $table . '.' . ($detail !== '' ? ' Database: ' . $detail : ''));
+        }
     }
 
     public function down()
     {
-        $this->db->query('DROP TABLE IF EXISTS assessment_template_versions');
-        $this->db->query('DROP TABLE IF EXISTS assessment_templates');
+        $this->db->query('DROP TABLE IF EXISTS platform_assessment_template_versions');
+        $this->db->query('DROP TABLE IF EXISTS platform_assessment_templates');
     }
 }
