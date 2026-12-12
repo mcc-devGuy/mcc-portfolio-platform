@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\\Database\\Migrations;
+namespace App\Database\Migrations;
 
-use CodeIgniter\\Database\\Migration;
+use CodeIgniter\Database\Migration;
 
 /** Tenant-scoped reviewer assignments and immutable human-review result snapshots. */
 final class CreateAssessmentReviewResultsFoundation extends Migration
@@ -64,7 +64,7 @@ final class CreateAssessmentReviewResultsFoundation extends Migration
         if ($this->db->query($sql) === false) {
             $error = $this->db->error();
             $detail = is_array($error) ? trim((string) ($error['message'] ?? '')) : '';
-            throw new \\RuntimeException('Unable to create ' . $table . '.' . ($detail !== '' ? ' Database: ' . $detail : ''));
+            throw new \RuntimeException('Unable to create ' . $table . '.' . ($detail !== '' ? ' Database: ' . $detail : ''));
         }
     }
 
