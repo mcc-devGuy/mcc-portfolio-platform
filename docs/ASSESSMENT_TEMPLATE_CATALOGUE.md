@@ -6,8 +6,8 @@ The catalogue stores platform-managed assessment templates associated with a pla
 
 ## Data model
 
-- `assessment_templates` identifies a stable template key within a product and carries its lifecycle state.
-- `assessment_template_versions` stores numbered versions, bilingual title/description metadata, the validated definition JSON and a SHA-256 integrity digest.
+- `platform_assessment_templates` identifies a stable template key within a product and carries its lifecycle state.
+- `platform_assessment_template_versions` stores numbered versions, bilingual title/description metadata, the validated definition JSON and a SHA-256 integrity digest.
 - The database prevents duplicate template keys per product and duplicate version numbers per template.
 - Template and version creator/publisher references are nullable user references to preserve records if an account is later removed.
 
