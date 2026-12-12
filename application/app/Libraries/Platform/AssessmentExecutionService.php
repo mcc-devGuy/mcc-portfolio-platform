@@ -233,7 +233,6 @@ final class AssessmentExecutionService
         if ($row === null) {
             throw new DomainException('Assessment session is unavailable.');
         }
-        $this->assertSessionOpen($row);
         return $row;
     }
 
@@ -262,9 +261,6 @@ final class AssessmentExecutionService
             throw new DomainException('Only an in-progress assessment can be changed.');
         }
         if ($session['expires_at'] !== null && strtotime((string) $session['expires_at']) <= time()) {
-            $this->db->table('platform_assessment_sessions')->where('id', (int) $session['id'])
-                ->where('organisation_id', (int) $session['organisation_id'])
-                ->update(['status' => 'expired', 'updated_at' => date('Y-m-d H:i:s')]);
             throw new DomainException('Assessment session has expired.');
         }
     }
